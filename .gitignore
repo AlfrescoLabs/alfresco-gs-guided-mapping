@@ -1,8 +1,11 @@
+# Local working files, not part of the repository
+local/
+CLAUDE.md
+
 node_modules/
 dist/
 target/
 certs/*.pem
-*.mov
 .angular/
 ui/src/assets/schema/
 
