@@ -1,0 +1,5 @@
+services:
+  app:
+    models: !reset {}
+
+models: !reset {}

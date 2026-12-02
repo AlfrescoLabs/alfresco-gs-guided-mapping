@@ -1,0 +1,5 @@
+rows:
+  - { signal: Location, hint: where an item lives, alfresco: Folder, nuxeo: Workspace and folder, onbase: Drawer and folder, sharepoint: "Site, library and folder", googledrive: Drive and folder }
+  - { signal: Type, hint: what kind of item it is, alfresco: Content type, nuxeo: Document type, onbase: Document type, sharepoint: Content type, googledrive: Drive label }
+  - { signal: Labels, hint: tags or categories, alfresco: Tags and categories, nuxeo: Tags, onbase: Not used, sharepoint: Retention labels and terms, googledrive: Not used }
+  - { signal: Properties, hint: fields that describe it, alfresco: Properties, nuxeo: Schema fields, onbase: Keywords, sharepoint: Columns, googledrive: Label fields }

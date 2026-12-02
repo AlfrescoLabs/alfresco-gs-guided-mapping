@@ -1,0 +1,141 @@
+<mat-card class="gm-card" appearance="outlined">
+  <mat-card-header>
+    <mat-card-title>{{ 'connect.title' | translate }}</mat-card-title>
+  </mat-card-header>
+  <mat-card-content>
+    <p class="gm-intro">{{ 'connect.intro' | translate }}</p>
+
+    <div class="gm-repository">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{ 'connect.repository' | translate }}</mat-label>
+        <mat-select data-testid="repository" [value]="selected()" (selectionChange)="onSelect($event.value)">
+          @for (connection of store.connections(); track connection.id) {
+            <mat-option [value]="connection.id">{{
+              'connect.option' | translate: { name: connection.name, connector: ('connector.alfresco' | translate) }
+            }}</mat-option>
+          }
+          @for (descriptor of reauthList(); track descriptor.identity) {
+            <mat-option [value]="reauthValue(descriptor)">{{
+              'connect.signInAgain'
+                | translate: { name: descriptor.name, connector: ('connector.' + descriptor.connector | translate) }
+            }}</mat-option>
+          }
+          <mat-option [value]="addOption" data-testid="add-repository">{{
+            'connect.addRepository' | translate
+          }}</mat-option>
+        </mat-select>
+      </mat-form-field>
+      @if (connection(); as active) {
+        <div class="gm-product" data-testid="product">
+          <span>{{ 'connect.product' | translate: productLine(active) }}</span>
+          <span class="gm-read-as">{{ 'connect.readAs' | translate: { user: active.readAs } }}</span>
+        </div>
+      }
+    </div>
+
+    @if (connection(); as active) {
+      @for (warning of active.warnings; track warning) {
+        <p class="gm-warning" role="status">
+          <mat-icon inline>warning</mat-icon> {{ 'connect.warning.' + warning | translate }}
+        </p>
+      }
+    }
+    <p class="gm-hint">{{ 'connect.readOnlyHint' | translate }}</p>
+
+    @if (reading()) {
+      <mat-progress-bar mode="indeterminate" [attr.aria-label]="'common.loading' | translate" />
+    }
+    @if (error(); as key) {
+      <p class="gm-error" role="alert">{{ key | translate }}</p>
+    }
+
+    @if (tiles(); as list) {
+      <div class="gm-tiles" data-testid="tiles">
+        @for (tile of list; track tile.key) {
+          <div class="gm-tile" [attr.data-testid]="'tile-' + tile.key">
+            <div class="gm-tile-count">{{ tile.count }}{{ tile.capped ? '+' : '' }}</div>
+            <div class="gm-tile-label">{{ 'connect.tile.' + tile.key | translate }}</div>
+          </div>
+        }
+      </div>
+      @for (cap of caps(); track cap.cap) {
+        <p class="gm-note">
+          {{ 'connect.cap.' + cap.cap.toLowerCase() | translate: { limit: cap.limit, level: cap.level } }}
+        </p>
+      }
+      <p class="gm-note">{{ 'connect.countsNote' | translate }}</p>
+      <div class="gm-actions">
+        <button mat-flat-button type="button" data-testid="review-suggested" (click)="review()">
+          {{ 'connect.reviewSuggested' | translate }}
+        </button>
+        <button
+          mat-button
+          type="button"
+          data-testid="read-again"
+          [disabled]="!connection() || reading()"
+          (click)="read()"
+        >
+          {{ 'connect.readAgain' | translate }}
+        </button>
+        <span class="gm-spacer"></span>
+        @if (connection()) {
+          <button mat-button type="button" data-testid="disconnect" (click)="disconnect()">
+            {{ 'connect.disconnect' | translate }}
+          </button>
+        }
+      </div>
+    } @else {
+      <div class="gm-actions">
+        <button
+          mat-flat-button
+          type="button"
+          data-testid="read"
+          [disabled]="!connection() || reading()"
+          (click)="read()"
+        >
+          {{ 'connect.read' | translate }}
+        </button>
+        <span class="gm-spacer"></span>
+        @if (connection()) {
+          <button mat-button type="button" data-testid="disconnect" (click)="disconnect()">
+            {{ 'connect.disconnect' | translate }}
+          </button>
+        }
+      </div>
+    }
+  </mat-card-content>
+</mat-card>
+
+<mat-accordion class="gm-naming">
+  <mat-expansion-panel [expanded]="true">
+    <mat-expansion-panel-header>
+      <mat-panel-title>{{ 'connect.naming.title' | translate }}</mat-panel-title>
+    </mat-expansion-panel-header>
+    <p class="gm-intro">{{ 'connect.naming.intro' | translate }}</p>
+    <table class="gm-naming-table" data-testid="naming-table">
+      <thead>
+        <tr>
+          <th scope="col">{{ 'connect.naming.signal' | translate }}</th>
+          @for (column of namingColumns(); track column) {
+            <th scope="col" [class.gm-active]="column === namingColumn()">
+              {{ 'connect.naming.' + column | translate }}
+            </th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of store.config()?.namingTable ?? []; track row.signal) {
+          <tr>
+            <th scope="row">
+              <span class="gm-signal">{{ row.signal }}</span>
+              <span class="gm-signal-hint">{{ row.hint }}</span>
+            </th>
+            @for (column of namingColumns(); track column) {
+              <td [class.gm-active]="column === namingColumn()">{{ row.values[column] }}</td>
+            }
+          </tr>
+        }
+      </tbody>
+    </table>
+  </mat-expansion-panel>
+</mat-accordion>

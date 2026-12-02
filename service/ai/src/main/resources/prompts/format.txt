@@ -1,0 +1,23 @@
+Output exactly one JSON object and nothing else, with this shape:
+{"reply": "<short answer in plain English>", "operations": [<operation>, ...]}
+
+An operation is one of:
+{"op": "add", "mapping": <mapping>}
+{"op": "update", "id": "<id of a current mapping>", "mapping": <mapping>}
+{"op": "delete", "id": "<id of a current mapping>"}
+{"op": "move", "id": "<id of a current mapping>", "toIndex": <new 0-based position>}
+
+A mapping is:
+{"id": "<new-1, new-2, ... for a new mapping, or the id of the mapping you update>", "targetContentType": "<a target content type name>", "source": <source>, "properties": [<row>, ...]}
+
+A row is:
+{"sourceProperty": "<property QName>", "targetProperty": "<target property name>", "dataType": "string" | "integer" | "decimal" | "boolean" | "date" | "datetime"}
+
+A source is one of:
+{"type": "folder", "path": "<folder path>", "includeSubfolders": true}
+{"type": "contentType", "contentType": "<type QName>"}
+{"type": "tag", "tag": "<tag name>"}
+{"type": "category", "path": "<category path>"}
+{"type": "property", "property": "<property QName>", "value": "<value>"}
+
+Use an empty "operations" list when nothing should change.

@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<model name="acme:contentModel" xmlns="http://www.alfresco.org/model/dictionary/1.0">
+  <description>Seed model for the guided mapping integration tests</description>
+  <version>1.0</version>
+
+  <imports>
+    <import uri="http://www.alfresco.org/model/dictionary/1.0" prefix="d"/>
+    <import uri="http://www.alfresco.org/model/content/1.0" prefix="cm"/>
+  </imports>
+
+  <namespaces>
+    <namespace uri="http://www.acme.example/model/content/1.0" prefix="acme"/>
+  </namespaces>
+
+  <types>
+    <type name="acme:contract">
+      <title>Contract</title>
+      <parent>cm:content</parent>
+      <properties>
+        <property name="acme:contractType">
+          <title>Contract type</title>
+          <type>d:text</type>
+          <index enabled="true"><tokenised>true</tokenised></index>
+        </property>
+        <property name="acme:counterparty">
+          <title>Counterparty</title>
+          <type>d:text</type>
+          <index enabled="true"><tokenised>true</tokenised></index>
+        </property>
+        <property name="acme:effectiveDate">
+          <title>Effective date</title>
+          <type>d:date</type>
+        </property>
+        <property name="acme:status">
+          <title>Status</title>
+          <type>d:text</type>
+          <index enabled="true"><tokenised>true</tokenised></index>
+        </property>
+      </properties>
+      <mandatory-aspects>
+        <aspect>acme:regional</aspect>
+      </mandatory-aspects>
+    </type>
+
+    <type name="acme:invoice">
+      <title>Invoice</title>
+      <parent>cm:content</parent>
+      <properties>
+        <property name="acme:vendor">
+          <title>Vendor</title>
+          <type>d:text</type>
+          <index enabled="true"><tokenised>true</tokenised></index>
+        </property>
+        <property name="acme:amount">
+          <title>Amount</title>
+          <type>d:double</type>
+        </property>
+        <property name="acme:invoiceDate">
+          <title>Invoice date</title>
+          <type>d:date</type>
+        </property>
+      </properties>
+      <mandatory-aspects>
+        <aspect>acme:regional</aspect>
+      </mandatory-aspects>
+    </type>
+  </types>
+
+  <aspects>
+    <aspect name="acme:regional">
+      <title>Regional</title>
+      <properties>
+        <property name="acme:country">
+          <title>Country</title>
+          <type>d:text</type>
+          <index enabled="true"><tokenised>false</tokenised></index>
+        </property>
+      </properties>
+    </aspect>
+  </aspects>
+</model>

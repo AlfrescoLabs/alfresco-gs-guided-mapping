@@ -1,0 +1,56 @@
+server:
+  port: ${SERVER_PORT:8080}
+  servlet:
+    session:
+      persistent: false
+      timeout: ${SESSION_TIMEOUT:8h}
+
+spring:
+  application:
+    name: guided-mapping
+  # The tool has no login; without this, Spring Boot creates an unused user and logs its password.
+  autoconfigure:
+    exclude: org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
+
+gm:
+  targets-file: ${TARGETS_FILE:file:/config/targets.yml}
+  naming-table-file: ${NAMING_TABLE_FILE:file:/config/naming-table.yml}
+  security:
+    allowed-hosts: ${ALLOWED_HOSTS:localhost,127.0.0.1}
+    allowed-repository-hosts: ${ALLOWED_REPOSITORY_HOSTS:}
+  repository:
+    timeout: ${REPOSITORY_TIMEOUT:30s}
+    connect-timeout: ${REPOSITORY_CONNECT_TIMEOUT:10s}
+    facet-batch-timeout: ${FACET_BATCH_TIMEOUT:60s}
+    facet-batch-size: ${FACET_BATCH_SIZE:25}
+    max-concurrent: ${REPOSITORY_MAX_CONCURRENT:4}
+    retries: ${REPOSITORY_RETRIES:2}
+    backoff: ${REPOSITORY_BACKOFF:1s,4s}
+  schema:
+    page-size: ${PAGE_SIZE:100}
+    max-folders: ${MAX_FOLDERS:2000}
+    max-folder-depth: ${MAX_FOLDER_DEPTH:3}
+    max-tags: ${MAX_TAGS:1000}
+    max-category-nodes: ${MAX_CATEGORY_NODES:1000}
+    max-category-depth: ${MAX_CATEGORY_DEPTH:5}
+  alfresco:
+    location-roots: ${LOCATION_ROOTS:/app:company_home/st:sites/*/cm:documentLibrary,/app:company_home/app:shared}
+    excluded-namespaces: ${EXCLUDED_NAMESPACES:http://www\.alfresco\.org/.*}
+  check:
+    sample-size: ${SAMPLE_SIZE:100}
+    sample-cooldown-seconds: ${SAMPLE_COOLDOWN_SECONDS:60}
+    sample-extra-tries: ${SAMPLE_EXTRA_TRIES:100}
+    sample-offset-limit: ${SAMPLE_OFFSET_LIMIT:10000}
+    f3-min-share: ${F3_MIN_SHARE:0.10}
+    f3-min-matches: ${F3_MIN_MATCHES:5}
+    secondary-children-note: ${SECONDARY_CHILDREN_NOTE:true}
+  ai:
+    base-url: ${AI_BASE_URL:}
+    model: ${AI_MODEL:}
+    api-key: ${AI_API_KEY:}
+    context-tokens: ${AI_CONTEXT_TOKENS:16384}
+    input-tokens: ${AI_INPUT_TOKENS:8000}
+    output-tokens: ${AI_OUTPUT_TOKENS:4000}
+    timeout: ${AI_TIMEOUT:180s}
+    redact-names: ${AI_REDACT_NAMES:false}
+    provider-label: ${AI_PROVIDER_LABEL:Docker Model Runner}

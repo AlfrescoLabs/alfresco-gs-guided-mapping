@@ -1,0 +1,5 @@
+targets:
+  - name: Contract
+    properties: []
+  - synonyms: [invoice]
+    properties: []

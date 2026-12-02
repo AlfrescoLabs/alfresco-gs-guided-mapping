@@ -1,0 +1,69 @@
+<div class="gm-rows">
+  @for (row of rows(); track $index; let i = $index) {
+    <div class="gm-row" data-testid="property-row">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="gm-source">
+        <mat-label>{{ 'review.label.sourceProperty' | translate }}</mat-label>
+        <input
+          matInput
+          data-testid="source-property"
+          [matAutocomplete]="auto"
+          [ngModel]="text(i, row)"
+          (ngModelChange)="onType(i, $event)"
+          (blur)="resolve(i)"
+        />
+        <mat-autocomplete #auto="matAutocomplete" (optionSelected)="pick(i, $event.option.value)">
+          @for (item of filtered(i, row); track item.qname) {
+            <mat-option [value]="item.qname">{{ item.title || item.qname }}</mat-option>
+          }
+        </mat-autocomplete>
+      </mat-form-field>
+      <mat-icon class="gm-arrow" aria-hidden="true">arrow_forward</mat-icon>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="gm-target">
+        <mat-label>{{ 'review.label.targetName' | translate }}</mat-label>
+        <input
+          matInput
+          data-testid="target-name"
+          [ngModel]="row.targetProperty"
+          (ngModelChange)="setTarget(i, $event)"
+        />
+      </mat-form-field>
+      <button
+        mat-icon-button
+        type="button"
+        data-testid="remove-row"
+        [attr.aria-label]="'review.label.removeRow' | translate"
+        (click)="remove(i)"
+      >
+        <mat-icon>close</mat-icon>
+      </button>
+    </div>
+    @if (notFound()[i]) {
+      <p class="gm-not-found" role="alert">{{ 'review.notFound' | translate }}</p>
+    }
+  }
+  <div>
+    <button mat-stroked-button type="button" data-testid="add-property" (click)="add()">
+      {{ 'review.addProperty' | translate }}
+    </button>
+  </div>
+  <details class="gm-advanced">
+    <summary>{{ 'review.advanced' | translate }}</summary>
+    @for (row of rows(); track $index; let i = $index) {
+      <div class="gm-row">
+        <span class="gm-advanced-name">{{ row.targetProperty || title(row.sourceProperty) }}</span>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ 'review.label.dataType' | translate }}</mat-label>
+          <mat-select data-testid="data-type" [value]="row.dataType" (selectionChange)="setDataType(i, $event.value)">
+            @for (type of dataTypes; track type) {
+              <mat-option [value]="type">{{ type }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ 'review.label.format' | translate }}</mat-label>
+          <input matInput data-testid="format" [ngModel]="row.format ?? ''" (ngModelChange)="setFormat(i, $event)" />
+        </mat-form-field>
+      </div>
+    }
+  </details>
+</div>

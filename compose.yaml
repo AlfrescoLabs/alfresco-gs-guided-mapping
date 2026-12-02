@@ -1,0 +1,24 @@
+services:
+  app:
+    build: .
+    ports:
+      - "127.0.0.1:8090:8080"
+    volumes:
+      - ./config:/config:ro
+      - ./certs:/certs:ro
+    environment:
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost,127.0.0.1}
+      ALLOWED_REPOSITORY_HOSTS: ${ALLOWED_REPOSITORY_HOSTS:-}
+      SESSION_TIMEOUT: ${SESSION_TIMEOUT:-8h}
+      AI_CONTEXT_TOKENS: ${AI_CONTEXT_TOKENS:-16384}
+      AI_REDACT_NAMES: ${AI_REDACT_NAMES:-false}
+    models:
+      llm:
+        endpoint_var: AI_BASE_URL
+        model_var: AI_MODEL
+
+models:
+  llm:
+    model: ai/gpt-oss
+    # Must equal AI_CONTEXT_TOKENS. Compose does not accept a variable here.
+    context_size: 16384

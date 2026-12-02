@@ -1,0 +1,74 @@
+<mat-expansion-panel class="gm-ai" [expanded]="true" data-testid="ai-helper">
+  <mat-expansion-panel-header>
+    <mat-panel-title>{{ 'ai.titleFull' | translate }}</mat-panel-title>
+  </mat-expansion-panel-header>
+
+  @if (!available()) {
+    <p class="gm-unavailable" role="status" data-testid="ai-unavailable">
+      {{
+        'ai.unavailable' | translate: { reason: ('ai.reason.' + (status()?.reason ?? 'not-configured') | translate) }
+      }}
+    </p>
+  } @else {
+    <p class="gm-intro">{{ 'ai.intro' | translate }}</p>
+    <p class="gm-provider">{{ 'ai.provider' | translate: { provider: status()?.provider, model: status()?.model } }}</p>
+
+    <div class="gm-chat" aria-live="polite" data-testid="ai-chat">
+      @for (entry of assistant.chat(); track $index) {
+        <div class="gm-turn" [class.gm-user]="entry.role === 'user'" data-testid="ai-turn">
+          <span class="gm-role">{{ 'ai.role.' + entry.role | translate }}</span>
+          @if (entry.text) {
+            <p class="gm-text">{{ entry.text }}</p>
+          }
+          @for (note of entry.notes; track $index) {
+            <p class="gm-note" data-testid="ai-note">{{ note }}</p>
+          }
+          @for (deletion of entry.deletions; track $index) {
+            <button
+              mat-stroked-button
+              type="button"
+              data-testid="ai-restore"
+              [disabled]="deletion.restored"
+              (click)="assistant.restore(deletion)"
+            >
+              {{ 'ai.restore' | translate }}
+            </button>
+          }
+        </div>
+      }
+    </div>
+    @if (assistant.busy()) {
+      <mat-progress-bar mode="indeterminate" [attr.aria-label]="'common.loading' | translate" />
+    }
+
+    <mat-chip-set class="gm-chips" data-testid="ai-chips">
+      @for (chip of chips(); track chip.textKey) {
+        <mat-chip [disabled]="assistant.busy()" (click)="useChip(chip)" data-testid="ai-chip">{{
+          chipText(chip)
+        }}</mat-chip>
+      }
+    </mat-chip-set>
+
+    <form class="gm-input" (ngSubmit)="send()">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{ 'ai.inputLabel' | translate }}</mat-label>
+        <input
+          matInput
+          name="message"
+          data-testid="ai-input"
+          [placeholder]="'ai.placeholder' | translate"
+          [ngModel]="message()"
+          (ngModelChange)="message.set($event)"
+        />
+      </mat-form-field>
+      <button
+        mat-stroked-button
+        type="submit"
+        data-testid="ai-send"
+        [disabled]="assistant.busy() || message().trim() === ''"
+      >
+        {{ 'ai.send' | translate }}
+      </button>
+    </form>
+  }
+</mat-expansion-panel>

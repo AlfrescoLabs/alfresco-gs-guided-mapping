@@ -1,0 +1,65 @@
+# End-to-end test stack: layered on ../compose.yaml. It adds Alfresco Community 25.3.0 with its
+# search and transform services (the same stack as the integration tests) and puts the app on
+# the same network. Alfresco is a test fixture only; it is never part of the tool.
+services:
+  app:
+    networks: [gm-e2e]
+    environment:
+      ALLOWED_REPOSITORY_HOSTS: alfresco
+
+  postgres:
+    image: postgres:16
+    networks: { gm-e2e: { aliases: [postgres] } }
+    environment:
+      POSTGRES_DB: alfresco
+      POSTGRES_USER: alfresco
+      POSTGRES_PASSWORD: alfresco
+
+  activemq:
+    image: alfresco/alfresco-activemq:5.18.7-jre17-rockylinux8
+    networks: { gm-e2e: { aliases: [activemq] } }
+
+  transform-core-aio:
+    image: alfresco/alfresco-transform-core-aio:5.5.0
+    networks: { gm-e2e: { aliases: [transform-core-aio] } }
+    environment:
+      JAVA_OPTS: -XX:MinRAMPercentage=50 -XX:MaxRAMPercentage=80
+
+  alfresco:
+    image: alfresco/alfresco-content-repository-community:25.3.0
+    networks: { gm-e2e: { aliases: [alfresco] } }
+    depends_on: [postgres, activemq, transform-core-aio]
+    ports:
+      - "127.0.0.1:8092:8080"
+    environment:
+      JAVA_OPTS: >-
+        -Xms1g -Xmx2g
+        -Ddb.driver=org.postgresql.Driver -Ddb.username=alfresco -Ddb.password=alfresco
+        -Ddb.url=jdbc:postgresql://postgres:5432/alfresco
+        -Dindex.subsystem.name=solr6 -Dsolr.host=solr6 -Dsolr.port=8983
+        -Dsolr.secureComms=secret -Dsolr.sharedSecret=gm-it-secret
+        -Dmessaging.broker.url="failover:(nio://activemq:61616)?timeout=3000"
+        -DlocalTransform.core-aio.url=http://transform-core-aio:8090/
+        -Dcsrf.filter.enabled=false -Dsample.site.disabled=true
+      JAVA_TOOL_OPTIONS: >-
+        -Dencryption.keystore.type=JCEKS -Dencryption.cipherAlgorithm=DESede/CBC/PKCS5Padding -Dencryption.keyAlgorithm=DESede
+        -Dencryption.keystore.location=/usr/local/tomcat/shared/classes/alfresco/extension/keystore/keystore
+        -Dmetadata-keystore.password=mp6yc0UD9e -Dmetadata-keystore.aliases=metadata
+        -Dmetadata-keystore.metadata.password=oKIWzVdEdA -Dmetadata-keystore.metadata.algorithm=DESede
+
+  solr6:
+    image: alfresco/alfresco-search-services:2.0.24
+    networks: { gm-e2e: { aliases: [solr6] } }
+    depends_on: [alfresco]
+    environment:
+      SOLR_ALFRESCO_HOST: alfresco
+      SOLR_ALFRESCO_PORT: "8080"
+      SOLR_SOLR_HOST: solr6
+      SOLR_SOLR_PORT: "8983"
+      SOLR_CREATE_ALFRESCO_DEFAULTS: alfresco,archive
+      ALFRESCO_SECURE_COMMS: secret
+      JAVA_TOOL_OPTIONS: -Dalfresco.secureComms.secret=gm-it-secret
+
+networks:
+  gm-e2e:
+    name: gm-e2e

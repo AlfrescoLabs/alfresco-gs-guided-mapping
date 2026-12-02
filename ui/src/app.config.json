@@ -1,0 +1,7 @@
+{
+  "application": { "name": "Guided mapping" },
+  "providers": "",
+  "authType": "BASIC",
+  "ecmHost": "",
+  "bpmHost": ""
+}

@@ -1,0 +1,52 @@
+<mat-toolbar class="gm-toolbar">
+  <div class="gm-title">
+    <h1>{{ 'app.title' | translate }}</h1>
+    <p class="gm-subtitle">{{ 'app.subtitle' | translate }}</p>
+  </div>
+  <span class="gm-spacer"></span>
+  <button
+    mat-icon-button
+    type="button"
+    data-testid="undo"
+    [attr.aria-label]="'toolbar.undo' | translate"
+    [matTooltip]="'toolbar.undo' | translate"
+    [disabled]="!store.canUndo()"
+    (click)="store.undo()"
+  >
+    <mat-icon>undo</mat-icon>
+  </button>
+  <button
+    mat-icon-button
+    type="button"
+    data-testid="redo"
+    [attr.aria-label]="'toolbar.redo' | translate"
+    [matTooltip]="'toolbar.redo' | translate"
+    [disabled]="!store.canRedo()"
+    (click)="store.redo()"
+  >
+    <mat-icon>redo</mat-icon>
+  </button>
+</mat-toolbar>
+
+<mat-stepper class="gm-stepper" [linear]="false" [selectedIndex]="selectedIndex()" (selectionChange)="onSelect($event)">
+  @for (step of steps; track step) {
+    <mat-step [label]="'step.' + step | translate" [completed]="completed(step)" [editable]="true">
+      <ng-template matStepLabel>
+        <span class="gm-step-label">{{ 'step.' + step | translate }}</span>
+        <span class="gm-step-sub">{{ 'step.' + step + '.sub' | translate }}</span>
+      </ng-template>
+    </mat-step>
+  }
+</mat-stepper>
+
+<div class="gm-body" [class.gm-with-side]="showSide()">
+  <main class="gm-main">
+    <router-outlet />
+  </main>
+  @if (showSide()) {
+    <aside class="gm-side">
+      <gm-ai-helper />
+      <gm-json-panel />
+    </aside>
+  }
+</div>

@@ -1,0 +1,116 @@
+<mat-card class="gm-card" appearance="outlined">
+  <mat-card-header>
+    <mat-card-title>{{ 'export.title' | translate }}</mat-card-title>
+  </mat-card-header>
+  <mat-card-content>
+    <p class="gm-intro">{{ 'export.intro' | translate }}</p>
+    @if (openFlags() !== null) {
+      <p class="gm-header" data-testid="export-header">
+        @if (openFlags() === 0) {
+          {{ 'export.header.clean' | translate: { mappings: store.entries().length } }}
+        } @else {
+          {{ 'export.header.open' | translate: { mappings: store.entries().length, flags: openFlags() } }}
+        }
+      </p>
+    }
+    @if (runner.resetCount() > 0) {
+      <p class="gm-warning" role="status" data-testid="reset-flags">
+        {{ 'export.resetFlags' | translate: { count: runner.resetCount() } }}
+      </p>
+    }
+    @for (note of result()?.notes ?? []; track note) {
+      <p class="gm-note" data-testid="note">{{ note | translate: { limit: result()?.offsetLimit } }}</p>
+    }
+    <div class="gm-actions">
+      <button
+        mat-stroked-button
+        type="button"
+        data-testid="new-sample"
+        [disabled]="cooldown() > 0 || runner.pending()"
+        (click)="newSample()"
+      >
+        {{ 'export.newSample' | translate }}
+      </button>
+      @if (cooldown() > 0) {
+        <span class="gm-note" data-testid="cooldown">{{
+          'export.newSampleWait' | translate: { seconds: cooldown() }
+        }}</span>
+      }
+    </div>
+  </mat-card-content>
+  @if (runner.pending()) {
+    <mat-progress-bar mode="indeterminate" [attr.aria-label]="'common.loading' | translate" />
+  }
+</mat-card>
+
+@for (card of cards(); track card.entry.localKey) {
+  <mat-card class="gm-card gm-mapping" appearance="outlined" data-testid="export-card">
+    <div class="gm-head">
+      <h3 class="gm-title">{{ card.entry.mapping.targetContentType }}</h3>
+      @if (badge(card.check); as b) {
+        <span class="gm-badge" [class.gm-ready]="card.check?.status === 'ready'" data-testid="export-badge">{{
+          b.key | translate: b.params
+        }}</span>
+      }
+    </div>
+    @if (card.check; as check) {
+      <p class="gm-description">{{ check.descriptionKey | translate: check.descriptionParams }}</p>
+      @if (countText(check.count); as c) {
+        <p class="gm-count" data-testid="count">{{ c.key | translate: c.params }}</p>
+      }
+      @if (estimateAfterUnavailable(check.count); as e) {
+        <p class="gm-count">{{ e.key | translate: e.params }}</p>
+      }
+      @if (open(check.flags).length === 0) {
+        <p class="gm-ok">{{ 'export.noFlags' | translate }}</p>
+      }
+      @for (flag of open(check.flags); track $index) {
+        <div class="gm-flag" data-testid="export-flag" [attr.data-code]="flag.code">
+          <strong>{{ 'flag.check' | translate }}</strong>
+          <span class="gm-flag-text">{{ flag.textKey | translate: flag.params }}</span>
+          @for (button of buttons(flag); track button.action) {
+            <button
+              mat-stroked-button
+              type="button"
+              [attr.data-testid]="'action-' + button.action"
+              (click)="act(card.entry.localKey, flag, button.action)"
+            >
+              {{ button.textKey | translate: button.params }}
+            </button>
+          }
+        </div>
+      }
+      @if (check.preview.length > 0) {
+        <details class="gm-preview">
+          <summary>{{ 'export.preview' | translate }}</summary>
+          <table>
+            <tbody>
+              @for (item of check.preview; track $index) {
+                <tr>
+                  <td>{{ item.name }}</td>
+                  <td class="gm-path">{{ item.path }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </details>
+      }
+    }
+  </mat-card>
+}
+
+<div class="gm-bottom">
+  <button mat-stroked-button type="button" data-testid="back" (click)="back()">{{ 'export.back' | translate }}</button>
+  <button mat-flat-button type="button" data-testid="download" [disabled]="!canDownload()" (click)="download()">
+    {{ 'export.download' | translate }}
+  </button>
+  @if (error(); as e) {
+    <span class="gm-error" role="alert" data-testid="export-error">{{ e.key | translate: e.params }}</span>
+  } @else if (openFlags() === 0) {
+    <span class="gm-note">{{ 'export.downloadReady' | translate }}</span>
+  } @else if (openFlags() !== null) {
+    <span class="gm-note" data-testid="download-blocked">{{
+      'export.downloadBlocked' | translate: { flags: openFlags() }
+    }}</span>
+  }
+</div>

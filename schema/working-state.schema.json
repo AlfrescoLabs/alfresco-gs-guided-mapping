@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://guidedmapping.dev/schema/working-state.schema.json",
+  "title": "Guided mapping working state",
+  "type": "object",
+  "required": ["formatVersion", "mappings"],
+  "additionalProperties": false,
+  "properties": {
+    "formatVersion": { "const": 1 },
+    "generatedAt": { "type": "string", "format": "date-time" },
+    "repository": { "$ref": "mapping.schema.json#/properties/repository" },
+    "mappings": { "type": "array", "items": { "$ref": "#/$defs/workingMapping" } }
+  },
+  "$defs": {
+    "workingMapping": {
+      "allOf": [
+        { "$ref": "mapping.schema.json#/$defs/mappingCore" },
+        {
+          "required": ["status", "reasonKey", "rev"],
+          "properties": {
+            "id": { "type": "string", "pattern": "^m-[0-9]+$" },
+            "status": { "enum": ["suggested", "accepted"] },
+            "reasonKey": { "type": "string", "minLength": 1 },
+            "reasonParams": { "type": "object", "additionalProperties": { "type": "string" } },
+            "editedBy": { "enum": ["user", "ai", null] },
+            "rev": { "type": "integer", "minimum": 0 }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    }
+  }
+}

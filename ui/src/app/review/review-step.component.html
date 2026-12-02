@@ -1,0 +1,62 @@
+<mat-card class="gm-card" appearance="outlined">
+  <mat-card-header>
+    <mat-card-title>{{ 'review.title' | translate }}</mat-card-title>
+  </mat-card-header>
+  <mat-card-content>
+    <p class="gm-intro">{{ 'review.intro' | translate }}</p>
+    <div class="gm-actions">
+      <button
+        mat-stroked-button
+        type="button"
+        data-testid="accept-all"
+        [disabled]="!hasSuggested()"
+        (click)="acceptAll()"
+      >
+        {{ 'review.acceptAll' | translate }}
+      </button>
+      <button mat-stroked-button type="button" data-testid="add-mapping" (click)="add()">
+        {{ 'review.add' | translate }}
+      </button>
+      <span class="gm-templates-label">{{ 'review.templates' | translate }}</span>
+      @for (template of templates; track template) {
+        <span [matTooltip]="'review.templatesTooltip' | translate">
+          <button mat-stroked-button type="button" disabled [attr.data-testid]="'template-' + template">
+            {{ 'review.template.' + template | translate }}
+          </button>
+        </span>
+      }
+    </div>
+    @if (error(); as key) {
+      <p class="gm-error" role="alert">{{ key | translate }}</p>
+    }
+  </mat-card-content>
+</mat-card>
+
+<div class="gm-cards">
+  @for (item of items(); track item.kind === 'entry' ? item.entry.localKey : 'draft-' + item.draft.key) {
+    @if (item.kind === 'entry') {
+      <gm-mapping-card
+        [entry]="item.entry"
+        [index]="item.index"
+        [total]="store.entries().length"
+        [check]="check(item.index)"
+      />
+    } @else {
+      <gm-mapping-card
+        [draft]="item.draft"
+        [index]="item.draft.index"
+        [total]="store.entries().length"
+        (draftDone)="closeDraft(item.draft.key)"
+        (draftDiscard)="closeDraft(item.draft.key)"
+      />
+    }
+  }
+</div>
+
+@if (store.entries().length > 0) {
+  <div class="gm-next">
+    <button mat-flat-button type="button" data-testid="to-export" (click)="next()">
+      {{ 'step.export.sub' | translate }}
+    </button>
+  </div>
+}

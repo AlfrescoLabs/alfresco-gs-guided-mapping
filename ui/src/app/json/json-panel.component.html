@@ -1,0 +1,31 @@
+<mat-card class="gm-json" appearance="outlined">
+  <div class="gm-head">
+    <div>
+      <h2 class="gm-title">{{ 'json.title' | translate }}</h2>
+      <span class="gm-summary" data-testid="json-summary">{{ 'json.summary' | translate: summary() }}</span>
+    </div>
+    <button mat-stroked-button type="button" data-testid="json-copy" (click)="copy()">
+      {{ 'json.copy' | translate }}
+    </button>
+  </div>
+  <p class="gm-editable">{{ 'json.editable' | translate }}</p>
+  @if (problem(); as p) {
+    <p class="gm-problem" role="alert" data-testid="json-problem">
+      {{ (p.kind === 'syntax' ? 'json.syntaxError' : 'json.schemaError') | translate: p }}
+    </p>
+  }
+  @if (rowZeroReverted()) {
+    <p class="gm-note" role="status" data-testid="json-row-zero">{{ 'json.generatedRowReadOnly' | translate }}</p>
+  }
+  <textarea
+    class="gm-text"
+    data-testid="json-text"
+    spellcheck="false"
+    [attr.aria-label]="'json.ariaLabel' | translate"
+    [attr.aria-invalid]="problem() !== null"
+    [value]="text()"
+    (focus)="onFocus()"
+    (blur)="onBlur()"
+    (input)="onInput($any($event.target).value)"
+  ></textarea>
+</mat-card>

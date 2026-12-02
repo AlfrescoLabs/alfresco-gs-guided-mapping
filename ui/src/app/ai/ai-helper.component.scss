@@ -1,0 +1,59 @@
+:host {
+  display: block;
+  margin-bottom: 16px;
+}
+
+.gm-intro,
+.gm-provider,
+.gm-note {
+  font-size: 13px;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.gm-unavailable {
+  font-size: 13px;
+}
+
+.gm-chat {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+.gm-turn {
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--mat-sys-surface-container);
+}
+
+.gm-turn.gm-user {
+  align-self: flex-end;
+  background: var(--mat-sys-primary-container);
+}
+
+.gm-role {
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.gm-text {
+  margin: 4px 0;
+  white-space: pre-wrap;
+}
+
+.gm-chips {
+  display: block;
+  margin: 12px 0;
+}
+
+.gm-input {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.gm-input mat-form-field {
+  flex: 1 1 auto;
+}

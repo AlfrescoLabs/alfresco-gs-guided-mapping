@@ -1,0 +1,171 @@
+<mat-card class="gm-mapping" appearance="outlined" data-testid="mapping-card">
+  <div class="gm-head">
+    <span class="gm-order">{{ index() + 1 }}</span>
+    <h3 class="gm-title">{{ isDraft() ? ('review.draft' | translate) : mapping()?.targetContentType }}</h3>
+    @if (mapping()?.status === 'suggested') {
+      <span class="gm-badge" data-testid="badge">{{ 'review.badge.suggested' | translate }}</span>
+    }
+    @if (mapping()?.editedBy === 'ai') {
+      <span class="gm-ai" data-testid="ai-marker">{{ 'review.aiChanged' | translate }}</span>
+    }
+    <span class="gm-spacer"></span>
+    @if (mapping()?.status === 'suggested') {
+      <button mat-stroked-button type="button" data-testid="accept" (click)="accept()">
+        {{ 'review.accept' | translate }}
+      </button>
+    }
+    @if (mode() === 'read') {
+      <button mat-stroked-button type="button" data-testid="edit" (click)="edit()">
+        {{ 'review.edit' | translate }}
+      </button>
+    }
+    <button mat-stroked-button type="button" class="gm-delete" data-testid="delete" (click)="remove()">
+      {{ 'review.delete' | translate }}
+    </button>
+    @if (!isDraft()) {
+      <button
+        mat-icon-button
+        type="button"
+        data-testid="move-up"
+        [attr.aria-label]="'review.moveUp' | translate"
+        [matTooltip]="'review.moveUp' | translate"
+        [disabled]="index() === 0"
+        (click)="moveUp()"
+      >
+        <mat-icon>arrow_upward</mat-icon>
+      </button>
+      <button
+        mat-icon-button
+        type="button"
+        data-testid="move-down"
+        [attr.aria-label]="'review.moveDown' | translate"
+        [matTooltip]="'review.moveDown' | translate"
+        [disabled]="index() >= total() - 1"
+        (click)="moveDown()"
+      >
+        <mat-icon>arrow_downward</mat-icon>
+      </button>
+    }
+  </div>
+  @if (mapping(); as m) {
+    <p class="gm-reason" data-testid="reason">{{ m.reasonKey | translate: m.reasonParams }}</p>
+  }
+
+  <p class="gm-section">
+    <strong>{{ 'review.translate' | translate }}</strong>
+    <span class="gm-help">{{ 'review.translateHelp' | translate }}</span>
+  </p>
+
+  @if (mode() === 'read') {
+    <div class="gm-translate">
+      <div class="gm-box gm-from">
+        <span class="gm-box-label">{{ boxKey() | translate }}</span>
+        <span data-testid="source-label">{{ readSourceLabel() }}</span>
+        @if (outside()) {
+          <span class="gm-outside" data-testid="outside">{{ 'review.outsideSchema' | translate }}</span>
+        }
+      </div>
+      <mat-icon aria-hidden="true">arrow_forward</mat-icon>
+      <div class="gm-box gm-to">
+        <span class="gm-box-label">{{ 'review.contentType' | translate }}</span>
+        <span>{{ mapping()?.targetContentType }}</span>
+      </div>
+    </div>
+    <p class="gm-section">
+      <strong>{{ 'review.properties' | translate }}</strong>
+      <span class="gm-help">{{ 'review.propertiesHelp' | translate }}</span>
+    </p>
+    <mat-chip-set>
+      @for (chip of chips(); track $index) {
+        <mat-chip data-testid="property-chip">{{ 'review.chip' | translate: chip }}</mat-chip>
+      }
+    </mat-chip-set>
+  } @else {
+    <div class="gm-translate">
+      <div class="gm-box gm-from">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ 'review.from' | translate }}</mat-label>
+          <mat-select data-testid="from" [value]="kind()" (selectionChange)="onKind($event.value)">
+            @for (item of kinds; track item) {
+              <mat-option [value]="item">{{ 'review.from.' + item | translate }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+        @if (kind() === 'property') {
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{ 'review.label.sourceProperty' | translate }}</mat-label>
+            <mat-select
+              data-testid="source-property-select"
+              [value]="value()"
+              (selectionChange)="pickSource($event.value)"
+            >
+              @for (option of options(); track option.value) {
+                <mat-option [value]="option.value">{{ option.label }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{ 'review.value' | translate }}</mat-label>
+            <input
+              matInput
+              data-testid="source-property-value"
+              [ngModel]="propertyValue()"
+              (ngModelChange)="onPropertyValue($event)"
+            />
+          </mat-form-field>
+        } @else {
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{ 'review.label.sourceValue' | translate }}</mat-label>
+            <input
+              matInput
+              data-testid="source"
+              [matAutocomplete]="sourceAuto"
+              [ngModel]="sourceText()"
+              (ngModelChange)="onTyped($event)"
+              (blur)="resolveSource()"
+            />
+            <mat-autocomplete #sourceAuto="matAutocomplete" (optionSelected)="pickSource($event.option.value)">
+              @for (option of filteredOptions(); track option.value) {
+                <mat-option [value]="option.value">{{ option.label }}</mat-option>
+              }
+            </mat-autocomplete>
+          </mat-form-field>
+        }
+        @if (notFound()) {
+          <span class="gm-not-found" role="alert" data-testid="not-found">{{ 'review.notFound' | translate }}</span>
+        }
+        @if (outside()) {
+          <span class="gm-outside">{{ 'review.outsideSchema' | translate }}</span>
+        }
+      </div>
+      <mat-icon aria-hidden="true">arrow_forward</mat-icon>
+      <div class="gm-box gm-to">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ 'review.contentType' | translate }}</mat-label>
+          <mat-select data-testid="target" required [value]="target()" (selectionChange)="onTarget($event.value)">
+            @for (item of targets(); track item.name) {
+              <mat-option [value]="item.name">{{ item.name }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+      </div>
+    </div>
+    <p class="gm-section">
+      <strong>{{ 'review.properties' | translate }}</strong>
+      <span class="gm-help">{{ 'review.propertiesHelpEdit' | translate }}</span>
+    </p>
+    <gm-property-rows [rows]="rows()" [target]="targetType()" (rowsChange)="onRows($event)" />
+    <div class="gm-done">
+      <button mat-stroked-button type="button" data-testid="done" [disabled]="!canFinish()" (click)="done()">
+        {{ 'review.done' | translate }}
+      </button>
+    </div>
+  }
+
+  @for (flag of flags(); track $index) {
+    <div class="gm-flag" role="status" data-testid="flag">
+      <strong>{{ 'flag.check' | translate }}</strong>
+      <span>{{ flag.textKey | translate: flag.params }}</span>
+    </div>
+  }
+</mat-card>

@@ -1,0 +1,11 @@
+*
+!Dockerfile
+!docker-entrypoint.sh
+!config/
+!schema/
+!service/
+!ui/
+**/node_modules/
+**/dist/
+**/target/
+**/.angular/

@@ -1,0 +1,35 @@
+// ADF 9 ships no theme mixin (its theming entry only forwards helper mixins), so the
+// Angular Material 3 theme uses a blue palette close to the Alfresco products.
+@use '@angular/material' as mat;
+@use '@alfresco/adf-core/theming' as adf;
+@import 'material-icons/iconfont/material-icons.css';
+
+html {
+  color-scheme: light;
+  @include mat.theme(
+    (
+      color: (
+        primary: mat.$azure-palette,
+        tertiary: mat.$blue-palette,
+      ),
+      typography: (
+        plain-family: 'Open Sans, Roboto, Helvetica Neue, sans-serif',
+        brand-family: 'Open Sans, Roboto, Helvetica Neue, sans-serif',
+      ),
+      density: 0,
+    )
+  );
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: var(--mat-sys-body-medium-font);
+  font-size: 14px;
+  color: var(--mat-sys-on-surface);
+  background: var(--mat-sys-surface);
+}

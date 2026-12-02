@@ -1,0 +1,29 @@
+targets:
+  - name: Contract
+    synonyms: [contracts, agreement]
+    repositoryTypes: [acme:contract]
+    properties:
+      - { name: createdDate, title: Created Date, dataType: datetime }
+      - { name: contractType, title: Contract type, dataType: string }
+      - { name: counterparty, title: Counterparty, dataType: string }
+      - { name: effectiveDate, title: Effective date, dataType: date }
+      - { name: status, title: Status, dataType: string }
+      - { name: country, title: Country, dataType: string }
+  - name: Invoice
+    synonyms: [invoices, bill]
+    repositoryTypes: [acme:invoice]
+    properties:
+      - { name: createdDate, title: Created Date, dataType: datetime }
+      - { name: vendor, title: Vendor, dataType: string }
+      - { name: amount, title: Amount, dataType: decimal }
+      - { name: invoiceDate, title: Invoice date, dataType: date }
+      - { name: country, title: Country, dataType: string }
+      - { name: effectiveDate, title: Effective date, dataType: date }
+  - name: HR document
+    synonyms: [personnel, hr file, employee file]
+    repositoryTypes: []
+    properties:
+      - { name: createdDate, title: Created Date, dataType: datetime }
+      - { name: employeeName, title: Employee name, dataType: string }
+      - { name: department, title: Department, dataType: string }
+      - { name: documentDate, title: Document date, dataType: date }

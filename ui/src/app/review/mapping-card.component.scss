@@ -1,0 +1,118 @@
+:host {
+  display: block;
+}
+
+.gm-mapping {
+  padding: 16px;
+}
+
+.gm-head {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.gm-order {
+  font-size: 12px;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.gm-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.gm-badge,
+.gm-ai {
+  padding: 2px 8px;
+  border-radius: 12px;
+  font-size: 12px;
+  background: var(--mat-sys-surface-container-high);
+}
+
+.gm-ai {
+  background: var(--mat-sys-tertiary-container);
+}
+
+.gm-spacer {
+  flex: 1 1 auto;
+}
+
+.gm-delete {
+  color: var(--mat-sys-error);
+}
+
+.gm-reason,
+.gm-help {
+  font-size: 13px;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.gm-help {
+  margin-left: 8px;
+}
+
+.gm-box mat-form-field {
+  flex: 1 1 160px;
+}
+
+.gm-section {
+  margin: 16px 0 8px;
+}
+
+.gm-translate {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.gm-box {
+  flex: 1 1 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 12px;
+  border-radius: 8px;
+}
+
+.gm-from {
+  background: var(--mat-sys-surface-container);
+}
+
+.gm-to {
+  background: var(--mat-sys-primary-container);
+}
+
+.gm-box-label {
+  width: 100%;
+  font-size: 12px;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.gm-outside {
+  width: 100%;
+  font-size: 12px;
+  font-style: italic;
+}
+
+.gm-not-found {
+  width: 100%;
+  font-size: 12px;
+  color: var(--mat-sys-error);
+}
+
+.gm-done {
+  margin-top: 12px;
+}
+
+.gm-flag {
+  display: flex;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: #fff4d6;
+}

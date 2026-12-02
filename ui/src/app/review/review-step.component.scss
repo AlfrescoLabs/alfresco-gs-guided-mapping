@@ -1,0 +1,39 @@
+:host {
+  display: block;
+}
+
+.gm-card {
+  margin-bottom: 16px;
+}
+
+.gm-intro {
+  max-width: 640px;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.gm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.gm-templates-label {
+  margin-left: 8px;
+  font-size: 13px;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.gm-error {
+  color: var(--mat-sys-error);
+}
+
+.gm-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.gm-next {
+  margin-top: 16px;
+}

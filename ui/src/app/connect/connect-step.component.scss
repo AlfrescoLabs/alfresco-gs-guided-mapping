@@ -1,0 +1,98 @@
+:host {
+  display: block;
+}
+
+.gm-card {
+  margin-bottom: 24px;
+}
+
+.gm-intro,
+.gm-note,
+.gm-hint {
+  max-width: 640px;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.gm-repository {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: center;
+}
+
+.gm-product {
+  display: flex;
+  flex-direction: column;
+  font-size: 13px;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.gm-warning,
+.gm-error {
+  color: var(--mat-sys-error);
+}
+
+.gm-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 16px 0 8px;
+}
+
+.gm-tile {
+  padding: 12px 16px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 8px;
+  background: var(--mat-sys-surface-container-low);
+}
+
+.gm-tile-count {
+  font-size: 24px;
+  font-weight: 600;
+}
+
+.gm-tile-label {
+  font-size: 13px;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.gm-actions {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-top: 8px;
+}
+
+.gm-spacer {
+  flex: 1 1 auto;
+}
+
+.gm-naming-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.gm-naming-table th,
+.gm-naming-table td {
+  padding: 8px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+}
+
+.gm-naming-table .gm-active {
+  background: var(--mat-sys-primary-container);
+}
+
+.gm-signal {
+  display: block;
+  font-weight: 500;
+}
+
+.gm-signal-hint {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--mat-sys-on-surface-variant);
+}
