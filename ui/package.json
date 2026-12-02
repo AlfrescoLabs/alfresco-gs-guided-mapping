@@ -32,8 +32,8 @@
     "date-fns": "2.30.0",
     "jsonc-parser": "3.3.1",
     "material-icons": "1.13.14",
-    "minimatch": "10.2.6",
-    "pdfjs-dist": "3.11.174",
+    "minimatch": "11.0.10",
+    "pdfjs-dist": "6.5.438",
     "rxjs": "7.8.2",
     "tslib": "2.9.1",
     "zone.js": "0.16.3"
@@ -53,5 +53,14 @@
     "ts-node": "10.9.2",
     "typescript": "5.9.3",
     "typescript-eslint": "8.74.0"
+  },
+  "overrides": {
+    "tar": "8.0.5",
+    "ignore-walk": {
+      "minimatch": "11.0.10"
+    },
+    "@tufjs/models": {
+      "minimatch": "11.0.10"
+    }
   }
 }
