@@ -92,7 +92,7 @@ public final class Dtos {
 
     public record BlockedFlag(int index, String mappingId, String code) {}
 
-    public record AiFlag(String mappingId, String code, String textKey, Map<String, String> params) {}
+    public record AiFlag(String mappingId, String code, String textKey, Map<String, String> params, String text) {}
 
     public record AiTurn(String role, String text) {}
 

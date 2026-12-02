@@ -32,7 +32,12 @@ final class AiTestData {
                 new AiContext.Counts(5, 2, 15, 4),
                 targets().all(),
                 mappings,
-                List.of(new AiContext.FlagInfo("m-1", "F1", "flag.F1.estimate", java.util.Map.of())),
+                List.of(new AiContext.FlagInfo(
+                        "m-1",
+                        "F1",
+                        "flag.F1.estimate",
+                        java.util.Map.of(),
+                        "The sample found no items for this source.")),
                 redact);
     }
 

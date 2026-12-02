@@ -128,7 +128,13 @@ export class AiAssistant {
     return result.mappings.flatMap((mapping) =>
       mapping.flags
         .filter((flag) => !flag.accepted)
-        .map((flag) => ({ mappingId: mapping.id, code: flag.code, textKey: flag.textKey, params: flag.params })),
+        .map((flag) => ({
+          mappingId: mapping.id,
+          code: flag.code,
+          textKey: flag.textKey,
+          params: flag.params,
+          text: this.translate.instant(flag.textKey, flag.params),
+        })),
     );
   }
 

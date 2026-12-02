@@ -85,7 +85,8 @@ public class AiController {
                                         flag.mappingId(),
                                         flag.code(),
                                         flag.textKey(),
-                                        flag.params() == null ? Map.of() : flag.params()))
+                                        flag.params() == null ? Map.of() : flag.params(),
+                                        flag.text()))
                                 .toList(),
                 settings.redactNames());
         AiResult result = chat

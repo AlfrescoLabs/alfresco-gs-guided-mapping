@@ -19,6 +19,8 @@ class NamingTableLoaderTest {
             assertThat(table.rows()).allSatisfy(row -> assertThat(row.values()).hasSize(5));
             assertThat(table.rows().get(0).values().get("sharepoint")).isEqualTo("Site, library and folder");
             assertThat(table.rows().get(0).hint()).isEqualTo("where an item lives");
+            assertThat(table.rows().get(0).values().keySet())
+                    .containsExactly("alfresco", "nuxeo", "onbase", "sharepoint", "googledrive");
         }
     }
 

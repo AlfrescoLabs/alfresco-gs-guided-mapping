@@ -23,6 +23,6 @@ public record AiContext(
 
     public record Counts(int locations, int types, int properties, int labels) {}
 
-    /** A flag of the last check, so the AI can explain it. */
-    public record FlagInfo(String mappingId, String code, String textKey, Map<String, String> params) {}
+    /** A flag of the last check, so the AI can explain it; {@code text} is the message the user sees. */
+    public record FlagInfo(String mappingId, String code, String textKey, Map<String, String> params, String text) {}
 }

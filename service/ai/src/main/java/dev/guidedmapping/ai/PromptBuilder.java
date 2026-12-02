@@ -134,7 +134,7 @@ public final class PromptBuilder {
                 .replace("{targets}", section("Target content types", targets(context.targets())))
                 .replace("{schema}", schema(context, redaction, folders, properties, labels))
                 .replace("{mappings}", section("Current mappings", mappings(context.mappings(), redaction)))
-                .replace("{flags}", section("Open flags", context.flags()));
+                .replace("{flags}", section("Open flags", flags(context.flags())));
         if (message != null) {
             result = result.replace("{history}", history.isEmpty() ? "(none)" : history(history))
                     .replace("{message}", message);
@@ -242,6 +242,17 @@ public final class PromptBuilder {
             case Source.PropertySource property ->
                 map("type", "property", "property", property.property(), "value", property.value());
         };
+    }
+
+    /** Each flag with the id of its mapping and the message the user sees (the text key when there is none). */
+    private static List<Map<String, Object>> flags(List<AiContext.FlagInfo> flags) {
+        return flags.stream()
+                .map(flag -> map(
+                        "mappingId",
+                        flag.mappingId(),
+                        "message",
+                        flag.text() == null || flag.text().isBlank() ? flag.textKey() : flag.text()))
+                .toList();
     }
 
     private static String history(List<ChatTurn> history) {

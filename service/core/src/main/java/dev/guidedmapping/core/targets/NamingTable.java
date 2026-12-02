@@ -1,5 +1,7 @@
 package dev.guidedmapping.core.targets;
 
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -14,7 +16,8 @@ public record NamingTable(List<Row> rows) {
 
     public record Row(String signal, String hint, Map<String, String> values) {
         public Row {
-            values = Map.copyOf(values);
+            // Keeps the column order of the file, which is the order of the table on screen.
+            values = Collections.unmodifiableMap(new LinkedHashMap<>(values));
         }
     }
 }

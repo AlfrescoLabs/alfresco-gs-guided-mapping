@@ -24,6 +24,8 @@ class PromptBuilderTest {
                 .contains("signed")
                 .contains("cm:created")
                 .contains("\"type\": \"folder\"")
+                .contains("The sample found no items for this source.")
+                .doesNotContain("flag.F1.estimate")
                 .doesNotContain("{format}");
     }
 

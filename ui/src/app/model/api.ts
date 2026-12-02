@@ -233,7 +233,7 @@ export interface AiRequest {
   revision: number;
   state: WorkingState;
   mappingRevs: Record<string, number>;
-  flags: { mappingId: string; code: string; textKey: string; params: Record<string, string> }[];
+  flags: { mappingId: string; code: string; textKey: string; params: Record<string, string>; text: string }[];
   message?: string;
   history?: AiTurn[];
 }
