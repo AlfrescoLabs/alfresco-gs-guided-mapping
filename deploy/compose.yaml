@@ -1,0 +1,23 @@
+# Guided mapping with AI (Docker Model Runner).
+# Start: docker compose up
+# Then open http://127.0.0.1:8090
+services:
+  app:
+    image: ghcr.io/alfrescolabs/alfresco-gs-guided-mapping:0.1.0
+    ports:
+      - "127.0.0.1:8090:8080"
+    extra_hosts:
+      # Lets the tool reach a repository on this computer as host.docker.internal (also on Linux).
+      - "host.docker.internal:host-gateway"
+    environment:
+      AI_CONTEXT_TOKENS: 16384
+    models:
+      llm:
+        endpoint_var: AI_BASE_URL
+        model_var: AI_MODEL
+
+models:
+  llm:
+    model: ai/gpt-oss
+    # Must equal AI_CONTEXT_TOKENS above.
+    context_size: 16384

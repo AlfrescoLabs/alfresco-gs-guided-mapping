@@ -4,7 +4,50 @@ Guided mapping is a standalone tool. It reads the schema of a content repository
 
 The tool reads the schema only. It does not scan documents one by one, and it never writes to the repository.
 
-## Run
+## Quick start
+
+You do not need the source code. You need one file and Docker.
+
+### Requirements
+
+* Docker Desktop (macOS, Windows or Linux). Download it from https://www.docker.com/products/docker-desktop/, install it and start it. On a Linux server, Docker Engine with the Compose plugin also works: https://docs.docker.com/engine/install/.
+* Docker Compose 2.38 or later. Recent Docker Desktop versions include it. Check with `docker compose version`.
+* For the AI: Docker Model Runner and 16 GB of memory. In Docker Desktop, go to Settings, then AI, and select "Enable Docker Model Runner". On Linux, install the plugin: https://docs.docker.com/ai/model-runner/.
+
+### Start
+
+Save this file as `compose.yaml` in a new folder:
+
+```yaml
+services:
+  app:
+    image: ghcr.io/alfrescolabs/alfresco-gs-guided-mapping:0.1.0
+    ports:
+      - "127.0.0.1:8090:8080"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      AI_CONTEXT_TOKENS: 16384
+    models:
+      llm:
+        endpoint_var: AI_BASE_URL
+        model_var: AI_MODEL
+
+models:
+  llm:
+    model: ai/gpt-oss
+    context_size: 16384
+```
+
+Run `docker compose up -d` in that folder, then open `http://127.0.0.1:8090`. The first start downloads the image and the AI model (several GB).
+
+Without AI, remove the two `models` blocks and the `environment` block.
+
+To reach an Alfresco server on the same computer, use `http://host.docker.internal:8080` as the address, not `localhost`.
+
+The same files and a step-by-step guide are in `deploy/`.
+
+## Run from source
 
 You only need Docker. Docker Compose 2.38 or later is required, because the Compose file uses the top-level `models` element.
 
@@ -71,7 +114,13 @@ Set these as environment variables, for example in a `.env` file next to `compos
 | `AI_REDACT_NAMES` | `false` | Hide deep folder names, tags and categories from the AI |
 | `AI_PROVIDER_LABEL` | `Docker Model Runner` | Provider name shown in the UI |
 
-Extra CA certificates for repositories with a private CA: put PEM files in `certs/`. They are added to the trust store when the container starts.
+The image contains the default `targets.yml` and `naming-table.yml`. To use your own, mount a folder with both files on `/config`.
+
+Extra CA certificates for repositories with a private CA: put PEM files in a folder mounted on `/certs` (in the source checkout, `certs/`). They are added to the trust store when the container starts.
+
+## Release
+
+Set the new version in `deploy/compose.yaml`, `deploy/compose.no-ai.yaml` and the Quick start above, then push a tag `v<version>`. The workflow builds the image for `linux/amd64` and `linux/arm64`, pushes it to `ghcr.io/alfrescolabs/alfresco-gs-guided-mapping` as `<version>` and `latest`, and creates a draft GitHub release with the compose files. Review the draft and publish it.
 
 ## Security
 

@@ -1,0 +1,11 @@
+# Guided mapping without AI.
+# Start: docker compose -f compose.no-ai.yaml up
+# Then open http://127.0.0.1:8090
+services:
+  app:
+    image: ghcr.io/alfrescolabs/alfresco-gs-guided-mapping:0.1.0
+    ports:
+      - "127.0.0.1:8090:8080"
+    extra_hosts:
+      # Lets the tool reach a repository on this computer as host.docker.internal (also on Linux).
+      - "host.docker.internal:host-gateway"
