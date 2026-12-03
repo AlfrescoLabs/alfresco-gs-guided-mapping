@@ -10,6 +10,7 @@ import dev.guidedmapping.core.testing.FakeConnector;
 import java.util.Base64;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.system.CapturedOutput;
@@ -48,6 +49,18 @@ class SecretMaskingTest {
                 .doesNotContain(FakeConnector.PASSWORD)
                 .doesNotContain("wrong-password-123")
                 .doesNotContain(basic);
+    }
+
+    @Test
+    void stackTracesHoldNoPassword(CapturedOutput output) {
+        IllegalStateException error = new IllegalStateException(
+                "request failed",
+                new IllegalArgumentException("{\"password\":\"trace-s3cret\"} Authorization: Basic YWRtaW46dHJhY2U="));
+        LoggerFactory.getLogger(SecretMaskingTest.class).error("call failed", error);
+        assertThat(output.getAll())
+                .contains("IllegalArgumentException")
+                .doesNotContain("trace-s3cret")
+                .doesNotContain("YWRtaW46dHJhY2U=");
     }
 
     @Test
