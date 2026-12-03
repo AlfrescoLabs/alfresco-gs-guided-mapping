@@ -1,5 +1,10 @@
 # Guided mapping
 
+[![Release](https://img.shields.io/github/v/release/AlfrescoLabs/alfresco-gs-guided-mapping)](https://github.com/AlfrescoLabs/alfresco-gs-guided-mapping/releases/latest)
+[![Release image](https://github.com/AlfrescoLabs/alfresco-gs-guided-mapping/actions/workflows/release.yml/badge.svg)](https://github.com/AlfrescoLabs/alfresco-gs-guided-mapping/actions/workflows/release.yml)
+[![Image](https://img.shields.io/badge/image-ghcr.io-blue?logo=docker)](https://github.com/AlfrescoLabs/alfresco-gs-guided-mapping/pkgs/container/alfresco-gs-guided-mapping)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
+
 Guided mapping is a standalone tool. It reads the schema of a content repository: locations (folders), types, labels (tags and categories) and properties. It suggests how to map them to Hyland Governance content types, checks the mappings against the repository, and exports a JSON mapping file.
 
 This release has one connector: Alfresco 7.4 or later, with Alfresco Search Services.
@@ -241,3 +246,7 @@ If you run the tool on a shared server:
 ## Large repositories
 
 The tool sends count and sample queries to the repository search service. On a large production system, run the checks outside busy hours.
+
+## License
+
+This project is licensed under the [Apache License 2.0](LICENSE).

@@ -14,6 +14,7 @@ WORKDIR /src/service
 RUN mvn -B -DskipTests package
 
 FROM eclipse-temurin:21-jre AS runtime
+LABEL org.opencontainers.image.licenses="Apache-2.0"
 RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin app
 COPY --from=service-build /src/service/app/target/app.jar /app.jar
 # Default target content types and naming table. A mount on /config replaces them.

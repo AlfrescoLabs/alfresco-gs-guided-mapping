@@ -17,6 +17,14 @@
   <packaging>pom</packaging>
   <name>Guided mapping</name>
 
+  <licenses>
+    <license>
+      <name>Apache-2.0</name>
+      <url>https://www.apache.org/licenses/LICENSE-2.0.txt</url>
+      <distribution>repo</distribution>
+    </license>
+  </licenses>
+
   <modules>
     <module>connector-api</module>
     <module>core</module>
