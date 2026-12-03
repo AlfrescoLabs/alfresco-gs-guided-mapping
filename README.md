@@ -128,13 +128,25 @@ The `.env` file is optional.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `LOCATION_ROOTS` | `/app:company_home/st:sites/*/cm:documentLibrary,/app:company_home/app:shared` | Where folders are read as locations: a comma-separated list of Alfresco paths. The default is the document library of every site, and `Shared` |
-| `EXCLUDED_NAMESPACES` | `http://www\.alfresco\.org/.*` | Content models that are not read: a comma-separated list of regular expressions. Each must match the whole namespace URI |
+| `LOCATION_ROOTS` | site libraries and `Shared` | Where folders are read as locations (see below) |
+| `EXCLUDED_NAMESPACES` | Alfresco models | Content models that are not read (see below) |
 | `MAX_FOLDERS` | `2000` | Maximum folders read as locations |
 | `MAX_FOLDER_DEPTH` | `3` | Folder levels read as locations |
 | `MAX_TAGS` | `1000` | Maximum tags read |
 | `MAX_CATEGORY_NODES` | `1000` | Maximum categories read |
 | `MAX_CATEGORY_DEPTH` | `5` | Category levels read |
+
+`LOCATION_ROOTS` is a comma-separated list of Alfresco paths. The default is the document library of every site, and `Shared`:
+
+```text
+/app:company_home/st:sites/*/cm:documentLibrary,/app:company_home/app:shared
+```
+
+`EXCLUDED_NAMESPACES` is a comma-separated list of regular expressions. Each one must match the whole namespace URI of a content model. The default skips the built-in Alfresco models:
+
+```text
+http://www\.alfresco\.org/.*
+```
 
 ### Checks and sample
 
