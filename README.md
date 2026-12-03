@@ -22,6 +22,8 @@ You do not need the source code. You need Docker and one file.
 
 Make a new folder. Save one of these two files in it as `compose.yaml`.
 
+You can also download the files from the latest release: [compose.yaml](https://github.com/AlfrescoLabs/alfresco-gs-guided-mapping/releases/latest/download/compose.yaml) (with AI) or [compose.no-ai.yaml](https://github.com/AlfrescoLabs/alfresco-gs-guided-mapping/releases/latest/download/compose.no-ai.yaml) (without AI; start it with `docker compose -f compose.no-ai.yaml up -d`).
+
 With AI:
 
 ```yaml
@@ -88,6 +90,16 @@ If Alfresco runs on the same computer, do not use `localhost`. Inside the contai
 | Stop the tool | `docker compose down` |
 | Show the logs | `docker compose logs app` |
 | Update | Change the version in `image:`, then run `docker compose pull` and `docker compose up -d` |
+
+## Use with Hyland Governance
+
+[Hyland Governance](https://www.hyland.com/en/platform/governance) manages records and retention for content that stays in its repository. A content repository organizes content in its own way: folders, types, tags, categories and properties.
+
+The JSON file of this tool says, for each mapping, which repository content becomes which Hyland Governance content type, and which properties go with it. It is meant as input to set up content types and retention policies in Hyland Governance.
+
+The import format is not final. It has to be agreed with the Hyland Governance team, so the shape of the JSON file can still change.
+
+Product overview for Hyland customers and partners (may need a login): https://community.hyland.com/kb/articles/381-product-overview-hyland-governance
 
 ## Configuration
 
