@@ -99,7 +99,7 @@ The JSON file of this tool says, for each mapping, which repository content beco
 
 The import format is not final. It has to be agreed with the Hyland Governance team, so the shape of the JSON file can still change.
 
-Product overview for Hyland customers and partners (may need a login): https://community.hyland.com/kb/articles/381-product-overview-hyland-governance
+Product overview on the Hyland Community: https://community.hyland.com/kb/articles/381-product-overview-hyland-governance
 
 ## Configuration
 
