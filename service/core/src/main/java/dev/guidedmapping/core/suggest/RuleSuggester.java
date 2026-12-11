@@ -1,21 +1,19 @@
 package dev.guidedmapping.core.suggest;
 
-import dev.guidedmapping.connector.api.model.CategoryItem;
+import dev.guidedmapping.connector.api.model.AspectItem;
 import dev.guidedmapping.connector.api.model.DataType;
 import dev.guidedmapping.connector.api.model.LocationItem;
 import dev.guidedmapping.connector.api.model.PropertyItem;
-import dev.guidedmapping.connector.api.model.PropertyOwner;
 import dev.guidedmapping.connector.api.model.RepositorySchema;
-import dev.guidedmapping.connector.api.model.TagItem;
 import dev.guidedmapping.connector.api.model.TypeItem;
 import dev.guidedmapping.core.model.ContentTypeRow;
+import dev.guidedmapping.core.model.Group;
 import dev.guidedmapping.core.model.PropertyRow;
 import dev.guidedmapping.core.model.ReviewStatus;
 import dev.guidedmapping.core.model.Source;
 import dev.guidedmapping.core.model.WorkingMapping;
-import dev.guidedmapping.core.targets.TargetType;
-import dev.guidedmapping.core.targets.TargetTypes;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -23,116 +21,126 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * Suggestions from name matching. Each target type gets at most one suggestion, from a location,
- * then a type, then a label (tags before categories), the first match in schema order.
+ * Rule suggestions for the groups of one suggestion run: one card per group, from its first source in the
+ * order location, type, tag, category. A group without sources gets no card.
  */
 public final class RuleSuggester {
 
     public static final String DATE_FORMAT = "yyyy-MM-dd";
     public static final String DATETIME_FORMAT = "yyyy-MM-dd'T'HH:mm:ssXXX";
 
-    public List<WorkingMapping> suggest(RepositorySchema schema, TargetTypes targets) {
+    public List<WorkingMapping> suggest(RepositorySchema schema, List<Group> set, String createdDateProperty) {
         List<WorkingMapping> result = new ArrayList<>();
-        List<String> typeNames = schema.types().stream().map(TypeItem::qname).toList();
         int next = 1;
-        for (TargetType target : targets.all()) {
-            Optional<Suggestion> suggestion =
-                    location(schema, target).or(() -> type(schema, target)).or(() -> label(schema, target));
-            if (suggestion.isEmpty()) {
+        for (Group group : set) {
+            Optional<Source> first = firstSource(group);
+            if (first.isEmpty()) {
                 continue;
             }
+            Source source = first.get();
             List<PropertyRow> rows = new ArrayList<>();
-            rows.add(ContentTypeRow.build(target, typeNames));
-            rows.addAll(propertyRows(schema, target, typeNames));
-            Suggestion found = suggestion.get();
+            rows.add(ContentTypeRow.build(group.name(), source, set));
+            String repositoryType =
+                    ContentTypeRow.repositoryType(group.name(), source, set).orElse(null);
+            rows.addAll(propertyRows(schema, repositoryType, createdDateProperty));
             result.add(new WorkingMapping(
                     "new-" + next++,
-                    target.name(),
-                    found.source(),
+                    group.name(),
+                    source,
                     rows,
                     List.of(),
                     ReviewStatus.SUGGESTED,
-                    found.reasonKey(),
-                    Map.of("source", found.display(), "target", target.name()),
+                    reasonKey(source),
+                    Map.of("source", display(schema, source), "target", group.name()),
                     null,
                     0));
         }
         return result;
     }
 
-    private record Suggestion(Source source, String reasonKey, String display) {}
-
-    private static Optional<Suggestion> location(RepositorySchema schema, TargetType target) {
-        for (LocationItem location : schema.locations()) {
-            String last = location.path().substring(location.path().lastIndexOf('/') + 1);
-            if (target.matchesName(NameNormaliser.normalise(last))) {
-                return Optional.of(new Suggestion(
-                        new Source.LocationSource(location.path(), true), "reason.location", location.display()));
-            }
-        }
-        return Optional.empty();
-    }
-
-    private static Optional<Suggestion> type(RepositorySchema schema, TargetType target) {
-        for (TypeItem type : schema.types()) {
-            if (target.matchesName(NameNormaliser.normalise(type.qname()))) {
-                return Optional.of(new Suggestion(new Source.TypeSource(type.qname()), "reason.type", type.qname()));
-            }
-        }
-        return Optional.empty();
-    }
-
-    private static Optional<Suggestion> label(RepositorySchema schema, TargetType target) {
-        for (TagItem tag : schema.tags()) {
-            if (target.matchesName(NameNormaliser.normalise(tag.name()))) {
-                return Optional.of(new Suggestion(new Source.TagSource(tag.name()), "reason.tag", tag.name()));
-            }
-        }
-        for (CategoryItem category : schema.categories()) {
-            String last = category.path().substring(category.path().lastIndexOf('/') + 1);
-            if (target.matchesName(NameNormaliser.normalise(last))) {
-                return Optional.of(
-                        new Suggestion(new Source.CategorySource(category.path()), "reason.category", category.path()));
-            }
-        }
-        return Optional.empty();
-    }
-
-    /** Rows for target properties that match a candidate: linked types, their mandatory aspects, and common properties. */
-    static List<PropertyRow> propertyRows(RepositorySchema schema, TargetType target, List<String> typeNames) {
-        Set<String> linked = new LinkedHashSet<>(target.repositoryTypes());
-        if (linked.isEmpty()) {
-            for (String qname : typeNames.stream().sorted().toList()) {
-                if (target.matchesName(NameNormaliser.normalise(qname))) {
-                    linked.add(qname);
+    private static Optional<Source> firstSource(Group group) {
+        for (Class<?> kind : List.of(
+                Source.LocationSource.class,
+                Source.TypeSource.class,
+                Source.TagSource.class,
+                Source.CategorySource.class)) {
+            for (Source source : group.sources()) {
+                if (kind.isInstance(source)) {
+                    return Optional.of(source);
                 }
             }
         }
-        Set<String> candidates = new LinkedHashSet<>();
-        for (TypeItem type : schema.types()) {
-            if (linked.contains(type.qname())) {
-                candidates.addAll(type.properties());
-                for (String aspect : type.mandatoryAspects()) {
-                    schema.aspects().stream()
-                            .filter(item -> item.qname().equals(aspect))
-                            .forEach(item -> candidates.addAll(item.properties()));
-                }
-            }
-        }
-        List<PropertyItem> pool = schema.properties().stream()
-                .filter(item ->
-                        candidates.contains(item.qname()) || item.owner().kind() == PropertyOwner.Kind.COMMON)
-                .toList();
-        List<PropertyRow> rows = new ArrayList<>();
-        for (TargetType.TargetProperty property : target.properties()) {
-            String wanted = NameNormaliser.normalise(property.name());
-            for (PropertyItem item : pool) {
-                if (NameNormaliser.normalise(item.title()).equals(wanted)
-                        || NameNormaliser.normalise(item.qname()).equals(wanted)) {
-                    rows.add(PropertyRow.of(
-                            item.qname(), property.name(), property.dataType(), defaultFormat(property.dataType())));
+        return Optional.empty();
+    }
+
+    private static String reasonKey(Source source) {
+        return switch (source) {
+            case Source.LocationSource location -> "reason.location";
+            case Source.TypeSource type -> "reason.type";
+            case Source.TagSource tag -> "reason.tag";
+            case Source.CategorySource category -> "reason.category";
+            case Source.PropertySource property -> "reason.property";
+        };
+    }
+
+    private static String display(RepositorySchema schema, Source source) {
+        return switch (source) {
+            case Source.LocationSource location ->
+                schema.locations().stream()
+                        .filter(item -> item.path().equals(location.path()))
+                        .map(LocationItem::display)
+                        .findFirst()
+                        .orElse(location.path());
+            case Source.TypeSource type -> type.contentType();
+            case Source.TagSource tag -> tag.tag();
+            case Source.CategorySource category -> category.path();
+            case Source.PropertySource property -> property.property() + " = " + property.value();
+        };
+    }
+
+    /**
+     * The created date, then the properties of the repository type, of its parent types in the schema, and
+     * of their mandatory aspects. A row whose target property name is already used is left out.
+     */
+    static List<PropertyRow> propertyRows(RepositorySchema schema, String repositoryType, String createdDateProperty) {
+        List<String> qnames = new ArrayList<>();
+        qnames.add(createdDateProperty);
+        if (repositoryType != null) {
+            Set<String> aspects = new LinkedHashSet<>();
+            Set<String> seen = new HashSet<>();
+            String current = repositoryType;
+            while (current != null && seen.add(current)) {
+                String qname = current;
+                Optional<TypeItem> type = schema.types().stream()
+                        .filter(item -> item.qname().equals(qname))
+                        .findFirst();
+                if (type.isEmpty()) {
                     break;
                 }
+                qnames.addAll(type.get().properties());
+                aspects.addAll(type.get().mandatoryAspects());
+                current = type.get().parent();
+            }
+            for (String aspect : aspects) {
+                schema.aspects().stream()
+                        .filter(item -> item.qname().equals(aspect))
+                        .map(AspectItem::properties)
+                        .forEach(qnames::addAll);
+            }
+        }
+        List<PropertyRow> rows = new ArrayList<>();
+        Set<String> used = new HashSet<>();
+        for (String qname : qnames) {
+            Optional<PropertyItem> property = schema.properties().stream()
+                    .filter(item -> item.qname().equals(qname))
+                    .findFirst();
+            if (property.isEmpty()) {
+                continue;
+            }
+            String target = TargetPropertyNames.of(property.get());
+            if (used.add(target)) {
+                DataType type = property.get().dataType();
+                rows.add(PropertyRow.of(qname, target, type, defaultFormat(type)));
             }
         }
         return rows;

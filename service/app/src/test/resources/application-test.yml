@@ -1,3 +1,2 @@
 gm:
-  targets-file: classpath:config/targets.yml
   naming-table-file: classpath:config/naming-table.yml

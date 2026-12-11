@@ -5,7 +5,6 @@ import dev.guidedmapping.app.config.GmProperties;
 import dev.guidedmapping.app.connectors.ConnectorRegistry;
 import dev.guidedmapping.connector.api.model.SchemaLimits;
 import dev.guidedmapping.core.targets.NamingTable;
-import dev.guidedmapping.core.targets.TargetTypes;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -14,19 +13,13 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class ConfigController {
 
-    private final TargetTypes targets;
     private final NamingTable namingTable;
     private final ConnectorRegistry connectors;
     private final GmProperties properties;
     private final AiAvailability ai;
 
     public ConfigController(
-            TargetTypes targets,
-            NamingTable namingTable,
-            ConnectorRegistry connectors,
-            GmProperties properties,
-            AiAvailability ai) {
-        this.targets = targets;
+            NamingTable namingTable, ConnectorRegistry connectors, GmProperties properties, AiAvailability ai) {
         this.namingTable = namingTable;
         this.connectors = connectors;
         this.properties = properties;
@@ -38,7 +31,6 @@ public class ConfigController {
         request.getSession(true);
         GmProperties.Schema schema = properties.schema();
         return new Dtos.ConfigResponse(
-                targets.all(),
                 namingTable.rows().stream()
                         .map(row -> new Dtos.NamingRow(row.signal(), row.hint(), row.values()))
                         .toList(),

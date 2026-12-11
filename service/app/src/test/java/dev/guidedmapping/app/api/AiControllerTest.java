@@ -6,6 +6,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import dev.guidedmapping.ai.AiAvailability;
 import dev.guidedmapping.ai.AiContext;
+import dev.guidedmapping.ai.AiGroupContext;
+import dev.guidedmapping.ai.AiGroupsResult;
 import dev.guidedmapping.ai.AiHealth;
 import dev.guidedmapping.ai.AiPort;
 import dev.guidedmapping.ai.AiResult;
@@ -46,6 +48,8 @@ class AiControllerTest {
         final List<AiContext> contexts = new ArrayList<>();
         final List<String> messages = new ArrayList<>();
         List<JsonNode> operations = List.of();
+        List<JsonNode> groups = List.of();
+        final List<AiGroupContext> groupContexts = new ArrayList<>();
 
         @Override
         public AiResult suggest(AiContext context) {
@@ -57,7 +61,13 @@ class AiControllerTest {
         public AiResult chat(AiContext context, String message, List<ChatTurn> history) {
             contexts.add(context);
             messages.add(message);
-            return new AiResult(true, null, "The flag means no items were found.", List.of(), false);
+            return new AiResult(true, null, "The flag means no items were found.", operations, false);
+        }
+
+        @Override
+        public AiGroupsResult groups(AiGroupContext context) {
+            groupContexts.add(context);
+            return new AiGroupsResult(true, null, groups, false);
         }
     }
 
@@ -111,6 +121,8 @@ class AiControllerTest {
         port.contexts.clear();
         port.messages.clear();
         port.operations = List.of();
+        port.groups = List.of();
+        port.groupContexts.clear();
         availability.reason = null;
         client = ApiTestSupport.start(mvc);
         String body = post(
@@ -150,20 +162,79 @@ class AiControllerTest {
                         + "\"includeSubfolders\":true},\"properties\":[{\"sourceProperty\":\"acme:vendor\","
                         + "\"targetProperty\":\"vendor\",\"dataType\":\"string\"}]}}"),
                 mapper.readTree("{\"op\":\"delete\",\"id\":\"m-7\"}"));
-        post("/api/ai/suggest", request(""))
+        post("/api/ai/suggest", request(",\"set\":[\"Invoice\"],\"runMappingIds\":[]"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.available").value(true))
                 .andExpect(jsonPath("$.reply").value("Here you go."))
                 .andExpect(jsonPath("$.operations", hasSize(1)))
                 .andExpect(jsonPath("$.operations[0].op").value("add"))
                 .andExpect(jsonPath("$.operations[0].mapping.source.signal").value("location"))
-                .andExpect(jsonPath("$.invalid[0].textKey").value("ai.invalid.unknownId"))
-                .andExpect(jsonPath("$.notSure[0].signal").value("dropped-references"));
+                .andExpect(jsonPath("$.invalid[0].textKey").value("ai.invalid.outsideSet"))
+                .andExpect(jsonPath("$.notSure", hasSize(0)));
         AiContext context = port.contexts.getFirst();
+        org.assertj.core.api.Assertions.assertThat(context.set()).containsExactly("Invoice");
         org.assertj.core.api.Assertions.assertThat(context.flags())
                 .extracting(AiContext.FlagInfo::code)
                 .containsExactly("F1");
         org.assertj.core.api.Assertions.assertThat(context.counts().locations()).isEqualTo(5);
+    }
+
+    @Test
+    void chatChecksOperationsWithoutASet() throws Exception {
+        port.operations = List.of(JsonMapper.builder().build().readTree("{\"op\":\"delete\",\"id\":\"m-7\"}"));
+        post("/api/ai/chat", request(",\"message\":\"Delete it.\",\"set\":[\"Invoice\"]"))
+                .andExpect(jsonPath("$.invalid[0].textKey").value("ai.invalid.unknownId"))
+                .andExpect(jsonPath("$.notSure[0].signal").value("dropped-references"));
+        org.assertj.core.api.Assertions.assertThat(port.contexts.getFirst().set())
+                .isEmpty();
+    }
+
+    private String groupsRequest(String groups) {
+        return "{\"connectionId\":\"" + connectionId + "\",\"groups\":" + groups + "}";
+    }
+
+    @Test
+    void groupsAreProposedAndValidated() throws Exception {
+        JsonMapper mapper = JsonMapper.builder().build();
+        port.groups = List.of(
+                mapper.readTree("{\"name\":\"Contract files\",\"sources\":[{\"type\":\"folder\","
+                        + "\"path\":\"/Sites/legal/documentLibrary/Contracts\",\"includeSubfolders\":true}],"
+                        + "\"reason\":\"All contracts.\"}"),
+                mapper.readTree("{\"name\":\"Missing\",\"sources\":[{\"type\":\"tag\",\"tag\":\"nope\"}],"
+                        + "\"reason\":\"None.\"}"));
+        String current = "[{\"name\":\"Contract\",\"origin\":\"rules\",\"ticked\":true,\"sources\":[],"
+                + "\"suggestionsDone\":false}]";
+        post("/api/ai/groups", groupsRequest(current))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.available").value(true))
+                .andExpect(jsonPath("$.groups", hasSize(1)))
+                .andExpect(jsonPath("$.groups[0].name").value("Contract files"))
+                .andExpect(jsonPath("$.groups[0].origin").value("ai"))
+                .andExpect(jsonPath("$.groups[0].ticked").value(false))
+                .andExpect(jsonPath("$.groups[0].reason").value("All contracts."))
+                .andExpect(jsonPath("$.dropped[0].name").value("Missing"))
+                .andExpect(jsonPath("$.dropped[0].textKey").value("groups.dropped.reference"))
+                .andExpect(jsonPath("$.trimmed").value(false));
+        org.assertj.core.api.Assertions.assertThat(port.groupContexts.getFirst().groups())
+                .extracting(dev.guidedmapping.core.model.Group::name)
+                .containsExactly("Contract");
+    }
+
+    @Test
+    void groupsThatBreakTheSchemaAreABadRequest() throws Exception {
+        post("/api/ai/groups", groupsRequest("[{\"name\":\" bad\"}]"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+        post("/api/ai/groups", "{\"connectionId\":\"" + connectionId + "\"}").andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void groupsWithoutAiAnswerWithTheReason() throws Exception {
+        availability.reason = AiReason.UNREACHABLE;
+        post("/api/ai/groups", groupsRequest("[]"))
+                .andExpect(jsonPath("$.available").value(false))
+                .andExpect(jsonPath("$.reason").value("unreachable"));
+        org.assertj.core.api.Assertions.assertThat(port.groupContexts).isEmpty();
     }
 
     @Test

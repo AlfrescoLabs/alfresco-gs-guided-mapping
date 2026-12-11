@@ -21,6 +21,8 @@ public final class SchemaValidator {
     private final Schema exportSchema;
     private final Schema workingSchema;
     private final Schema aiMappingSchema;
+    private final Schema aiGroupSchema;
+    private final Schema groupsSchema;
 
     public SchemaValidator() {
         SchemaRegistry registry = SchemaRegistry.withDefaultDialect(
@@ -29,6 +31,8 @@ public final class SchemaValidator {
         exportSchema = registry.getSchema(SchemaLocation.of(MAPPING));
         workingSchema = registry.getSchema(SchemaLocation.of(WORKING));
         aiMappingSchema = registry.getSchema(SchemaLocation.of(MAPPING + "#/$defs/aiMapping"));
+        aiGroupSchema = registry.getSchema(SchemaLocation.of(MAPPING + "#/$defs/aiGroup"));
+        groupsSchema = registry.getSchema(SchemaLocation.of(MAPPING + "#/$defs/groups"));
     }
 
     public List<ValidationError> validateExport(JsonNode node) {
@@ -41,6 +45,16 @@ public final class SchemaValidator {
 
     public List<ValidationError> validateAiMapping(JsonNode node) {
         return convert(aiMappingSchema.validate(node));
+    }
+
+    /** One group proposed by the AI, after its names were restored. */
+    public List<ValidationError> validateAiGroup(JsonNode node) {
+        return convert(aiGroupSchema.validate(node));
+    }
+
+    /** A list of groups, as sent by the browser in a request body. */
+    public List<ValidationError> validateGroups(JsonNode node) {
+        return convert(groupsSchema.validate(node));
     }
 
     private static List<ValidationError> convert(List<Error> errors) {

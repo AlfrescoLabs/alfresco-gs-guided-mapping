@@ -57,6 +57,36 @@ class SpringAiPortTest {
     }
 
     @Test
+    void groupsAnswerGetsTheRealNamesBack() {
+        server.stubFor(post(urlEqualTo(PATH))
+                .willReturn(aResponse()
+                        .withHeader("Content-Type", "application/json")
+                        .withBody(completion("{\"groups\":[{\"name\":\"T1 contracts\","
+                                + "\"sources\":[{\"type\":\"tag\",\"tag\":\"T1\"}],"
+                                + "\"reason\":\"Items tagged T1.\"}]}"))));
+        AiGroupsResult result =
+                port(Duration.ofSeconds(10)).groups(AiTestData.groupContext(true, AiTestData.ruleGroups()));
+        assertThat(result.available()).isTrue();
+        assertThat(result.groups()).singleElement().satisfies(group -> {
+            assertThat(group.path("name").asString()).isEqualTo("signed contracts");
+            assertThat(group.path("reason").asString()).isEqualTo("Items tagged signed.");
+            assertThat(group.path("sources").get(0).path("tag").asString()).isEqualTo("signed");
+        });
+    }
+
+    @Test
+    void aGroupsAnswerWithoutAGroupListIsInvalid() {
+        server.stubFor(post(urlEqualTo(PATH))
+                .willReturn(aResponse()
+                        .withHeader("Content-Type", "application/json")
+                        .withBody(completion("{\"reply\":\"No groups.\"}"))));
+        assertThat(port(Duration.ofSeconds(10))
+                        .groups(AiTestData.groupContext(false, AiTestData.ruleGroups()))
+                        .reason())
+                .isEqualTo(AiReason.INVALID_OUTPUT);
+    }
+
+    @Test
     void invalidJsonGivesInvalidOutput() {
         server.stubFor(post(urlEqualTo(PATH))
                 .willReturn(aResponse()

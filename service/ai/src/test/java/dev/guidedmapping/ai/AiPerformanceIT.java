@@ -36,7 +36,8 @@ class AiPerformanceIT {
         AiPort port = AiConfig.createPort(settings, new AiStartupCheck(settings));
         Instant start = Instant.now();
         // As in step 2: the rule suggestions exist before the AI is asked.
-        List<WorkingMapping> current = new RuleSuggester().suggest(FixtureSchemas.seed(), AiTestData.targets());
+        List<WorkingMapping> current =
+                new RuleSuggester().suggest(FixtureSchemas.seed(), AiTestData.tickedGroups(), "cm:created");
         AiResult result = port.suggest(AiTestData.context(false, current));
         Duration took = Duration.between(start, Instant.now());
         System.out.printf(

@@ -7,9 +7,9 @@ import dev.guidedmapping.connector.api.model.SchemaItem;
 import dev.guidedmapping.connector.api.model.SchemaLimits;
 import dev.guidedmapping.core.ai.AiReason;
 import dev.guidedmapping.core.ai.Operation;
+import dev.guidedmapping.core.model.Group;
 import dev.guidedmapping.core.model.Source;
 import dev.guidedmapping.core.model.WorkingMapping;
-import dev.guidedmapping.core.targets.TargetType;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -23,11 +23,7 @@ public final class Dtos {
     private Dtos() {}
 
     public record ConfigResponse(
-            List<TargetType> targets,
-            List<NamingRow> namingTable,
-            List<ConnectorInfo> connectors,
-            AiStatus ai,
-            SchemaLimits limits) {}
+            List<NamingRow> namingTable, List<ConnectorInfo> connectors, AiStatus ai, SchemaLimits limits) {}
 
     public record NamingRow(String signal, String hint, Map<String, String> values) {}
 
@@ -69,7 +65,27 @@ public final class Dtos {
 
     public record LookupResponse(boolean found, SchemaItem item, boolean outsideSchema) {}
 
+    /** The groups of one suggestion run; checked against the group schema before use. */
+    public record SuggestionsRequest(@NotNull JsonNode set) {}
+
     public record SuggestionsResponse(List<WorkingMapping> mappings) {}
+
+    public record GroupsResponse(List<Group> groups) {}
+
+    /** All current groups; checked against the group schema before use. */
+    public record AiGroupsRequest(
+            @NotBlank String connectionId, @NotNull JsonNode groups) {}
+
+    public record AiGroupDropped(String name, String textKey) {}
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record AiGroupsResponse(
+            boolean available, AiReason reason, List<Group> groups, List<AiGroupDropped> dropped, boolean trimmed) {
+
+        static AiGroupsResponse unavailable(AiReason reason) {
+            return new AiGroupsResponse(false, reason, List.of(), List.of(), false);
+        }
+    }
 
     public record CheckRequest(
             @NotBlank String connectionId,
@@ -104,7 +120,9 @@ public final class Dtos {
             Map<String, Integer> mappingRevs,
             List<AiFlag> flags,
             String message,
-            List<AiTurn> history) {}
+            List<AiTurn> history,
+            List<String> set,
+            List<String> runMappingIds) {}
 
     public record AiInvalid(JsonNode operation, String textKey) {}
 

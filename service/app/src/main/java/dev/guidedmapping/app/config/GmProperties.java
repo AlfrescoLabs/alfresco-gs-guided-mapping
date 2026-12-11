@@ -7,7 +7,6 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 /** All {@code gm.*} settings. Defaults and environment variables are in application.yml. */
 @ConfigurationProperties("gm")
 public record GmProperties(
-        String targetsFile,
         String namingTableFile,
         Security security,
         Repository repository,

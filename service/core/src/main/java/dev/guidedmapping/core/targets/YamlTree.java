@@ -3,7 +3,6 @@ package dev.guidedmapping.core.targets;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import org.yaml.snakeyaml.LoaderOptions;
@@ -52,21 +51,6 @@ final class YamlTree {
     List<Node> requiredList(MappingNode mapping, String key) {
         Node node = child(mapping, key).orElseThrow(() -> error(mapping, "missing key '" + key + "'"));
         return list(node, key);
-    }
-
-    List<String> optionalStrings(MappingNode mapping, String key) {
-        Optional<Node> node = child(mapping, key);
-        if (node.isEmpty()) {
-            return List.of();
-        }
-        List<String> values = new ArrayList<>();
-        for (Node item : list(node.get(), key)) {
-            if (!(item instanceof ScalarNode scalar)) {
-                throw error(item, "items of '" + key + "' must be texts");
-            }
-            values.add(scalar.getValue());
-        }
-        return values;
     }
 
     MappingNode mapping(Node node, String what) {

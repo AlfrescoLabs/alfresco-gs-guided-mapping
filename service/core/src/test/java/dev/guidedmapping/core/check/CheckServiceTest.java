@@ -4,9 +4,11 @@ import static dev.guidedmapping.core.testing.States.CONTRACTS;
 import static dev.guidedmapping.core.testing.States.INVOICES;
 import static dev.guidedmapping.core.testing.States.LILIAN;
 import static dev.guidedmapping.core.testing.States.PERSONNEL;
+import static dev.guidedmapping.core.testing.States.SEED_GROUPS;
 import static dev.guidedmapping.core.testing.States.mapping;
 import static dev.guidedmapping.core.testing.States.row;
 import static dev.guidedmapping.core.testing.States.state;
+import static dev.guidedmapping.core.testing.States.stateWithGroups;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -20,12 +22,9 @@ import dev.guidedmapping.core.check.result.CheckResult;
 import dev.guidedmapping.core.check.result.Flag;
 import dev.guidedmapping.core.check.result.MappingCheck;
 import dev.guidedmapping.core.model.SchemaValidator;
-import dev.guidedmapping.core.targets.TargetTypes;
-import dev.guidedmapping.core.targets.TargetTypesLoader;
 import dev.guidedmapping.core.testing.FakeCheckContext;
 import dev.guidedmapping.core.testing.FakeConnector;
 import dev.guidedmapping.core.testing.FixtureSchemas;
-import java.io.FileInputStream;
 import java.util.List;
 import java.util.SplittableRandom;
 import org.junit.jupiter.api.BeforeEach;
@@ -51,18 +50,13 @@ class CheckServiceTest {
     private CheckService service;
 
     @BeforeEach
-    void setUp() throws Exception {
-        TargetTypes targets;
-        try (var input = new FileInputStream("../../config/targets.yml")) {
-            targets = TargetTypesLoader.load(input, "targets.yml");
-        }
+    void setUp() {
         connector = new FakeConnector()
                 .count("location|/Sites/legal/documentLibrary/Contracts|", new CountResult.Exact(30))
                 .count("location|/Sites/finance/documentLibrary/Invoices|", new CountResult.Exact(21))
                 .count("category|HR/Personnel|", new CountResult.Exact(10));
         context = new FakeCheckContext(connector, FixtureSchemas.seed());
-        service = new CheckService(
-                targets, new SchemaValidator(), new FlagEngine(0.10, 5), new SplittableRandom(1), 100, true);
+        service = new CheckService(new SchemaValidator(), new FlagEngine(0.10, 5), new SplittableRandom(1), 100, true);
     }
 
     private CheckResult check(CheckService.Mode mode, JsonNode state) {
@@ -77,7 +71,8 @@ class CheckServiceTest {
     void invoiceToContractGivesThreeOtherTypeFlagsAndNoItems() {
         CheckResult result = check(
                 CheckService.Mode.EXPORT,
-                state(
+                stateWithGroups(
+                        SEED_GROUPS,
                         mapping("m-1", "Contract", CONTRACTS, "accepted", CONTRACT_ROWS, ""),
                         mapping("m-2", "Contract", LILIAN, "accepted", INVOICE_ROWS, ""),
                         mapping(
@@ -226,13 +221,29 @@ class CheckServiceTest {
     }
 
     @Test
-    void unknownTargetAndPropertyAreFlagged() {
+    void unknownPropertyIsFlaggedButATypedTargetIsNot() {
         CheckResult result = check(
                 CheckService.Mode.REVIEW,
                 state(mapping("m-1", "Memo", CONTRACTS, "accepted", row("acme:missing", "missing", "string"), "")));
         assertThat(result.mappings().get(0).flags())
                 .extracting(flag -> flag.target().kind())
-                .containsExactlyInAnyOrder("target", "property");
+                .containsExactly("property");
+    }
+
+    @Test
+    void otherTypeUsesTheTypeSourceBeforeTheGroup() {
+        String invoiceType = "{'signal':'type','type':'contentType','contentType':'acme:invoice'}";
+        CheckResult result = check(
+                CheckService.Mode.EXPORT,
+                stateWithGroups(SEED_GROUPS, mapping("m-1", "Contract", invoiceType, "accepted", INVOICE_ROWS, "")));
+        assertThat(codes(result.mappings().get(0))).doesNotContain("F2");
+    }
+
+    @Test
+    void noOtherTypeFlagWithoutARepositoryType() {
+        CheckResult result = check(
+                CheckService.Mode.EXPORT, state(mapping("m-1", "Contract", LILIAN, "accepted", INVOICE_ROWS, "")));
+        assertThat(codes(result.mappings().get(0))).doesNotContain("F2");
     }
 
     @Test
@@ -291,10 +302,20 @@ class CheckServiceTest {
     }
 
     @Test
-    void rowZeroIsRegeneratedFromTheTarget() {
+    void rowZeroIsRegeneratedFromTheGroup() {
         var validated = service.validated(
-                state(mapping("m-1", "Invoice", INVOICES, "accepted", "", "")), FixtureSchemas.seed());
+                stateWithGroups(SEED_GROUPS, mapping("m-1", "Invoice", INVOICES, "accepted", "", "")),
+                FixtureSchemas.seed());
         assertThat(validated.mappings().get(0).properties().get(0).sourceProperty())
                 .isEqualTo("acme:invoice");
+        assertThat(validated.groups()).hasSize(3);
+    }
+
+    @Test
+    void rowZeroIsAlwaysThereForATypedTarget() {
+        var validated =
+                service.validated(state(mapping("m-1", "Memo", INVOICES, "accepted", "", "")), FixtureSchemas.seed());
+        assertThat(validated.mappings().get(0).properties().get(0).sourceProperty())
+                .isEqualTo("Memo");
     }
 }

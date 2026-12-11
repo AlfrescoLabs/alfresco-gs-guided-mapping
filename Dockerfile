@@ -17,7 +17,7 @@ FROM eclipse-temurin:21-jre AS runtime
 LABEL org.opencontainers.image.licenses="Apache-2.0"
 RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin app
 COPY --from=service-build /src/service/app/target/app.jar /app.jar
-# Default target content types and naming table. A mount on /config replaces them.
+# Default naming table. A mount on /config replaces it.
 COPY config/ /config/
 # Extra CA certificates (PEM files) are read from /certs when it is mounted.
 COPY --chmod=755 docker-entrypoint.sh /docker-entrypoint.sh

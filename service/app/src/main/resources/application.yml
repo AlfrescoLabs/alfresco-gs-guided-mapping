@@ -13,7 +13,6 @@ spring:
     exclude: org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
 
 gm:
-  targets-file: ${TARGETS_FILE:file:/config/targets.yml}
   naming-table-file: ${NAMING_TABLE_FILE:file:/config/naming-table.yml}
   security:
     allowed-hosts: ${ALLOWED_HOSTS:localhost,127.0.0.1}

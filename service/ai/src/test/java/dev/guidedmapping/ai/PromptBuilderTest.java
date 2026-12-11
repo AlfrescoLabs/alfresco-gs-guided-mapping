@@ -2,9 +2,16 @@ package dev.guidedmapping.ai;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import dev.guidedmapping.connector.api.model.RepositorySchema;
+import dev.guidedmapping.connector.api.model.TagItem;
+import dev.guidedmapping.core.groups.RuleGroups;
+import dev.guidedmapping.core.model.Group;
+import dev.guidedmapping.core.model.WorkingMapping;
 import dev.guidedmapping.core.testing.FixtureSchemas;
+import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.json.JsonMapper;
 
 class PromptBuilderTest {
 
@@ -19,7 +26,11 @@ class PromptBuilderTest {
         PromptBuilder.Prompt prompt = new PromptBuilder(8000).suggest(AiTestData.context(false));
         assertThat(prompt.trimmed()).isFalse();
         assertThat(prompt.text())
-                .contains("Target content types:")
+                .startsWith("TASK: SUGGEST")
+                .contains("Ticked groups:")
+                .contains("Groups of this run:\n[\"Contract\",\"Invoice\",\"HR document\"]")
+                .contains("Cards of this run:\n[]")
+                .doesNotContain("Target content types:")
                 .contains(FixtureSchemas.CONTRACTS + "/2024/Q1")
                 .contains("signed")
                 .contains("cm:created")
@@ -106,5 +117,88 @@ class PromptBuilderTest {
                 .contains("Assistant: middle answer")
                 .doesNotContain("old aaa")
                 .contains("User message:\nExplain the flags.");
+    }
+
+    @Test
+    void eachPromptStartsWithItsTaskMarker() {
+        PromptBuilder builder = new PromptBuilder(100_000);
+        assertThat(builder.chat(AiTestData.context(false), "Hi", List.of()).text())
+                .startsWith("TASK: CHAT");
+        PromptBuilder.Prompt groups = builder.groups(AiTestData.groupContext(false, AiTestData.ruleGroups()));
+        assertThat(groups.text())
+                .startsWith("TASK: GROUPS")
+                .contains("Current groups:")
+                .contains("\"name\":\"Staff\"")
+                .contains("\"repositoryType\":\"acme:contract\"")
+                .doesNotContain("{groups}")
+                .doesNotContain("{schema}");
+        assertThat(groups.trimmed()).isFalse();
+    }
+
+    @Test
+    void groupsPromptWithManyTagsKeepsTickedTypeAndLocationGroups() {
+        RepositorySchema seed = FixtureSchemas.seed();
+        List<TagItem> tags = new ArrayList<>();
+        for (int i = 1; i <= 1000; i++) {
+            tags.add(new TagItem("t" + i, "label number " + i));
+        }
+        RepositorySchema schema = new RepositorySchema(
+                seed.locations(),
+                seed.types(),
+                seed.aspects(),
+                seed.properties(),
+                tags,
+                seed.categories(),
+                List.of(),
+                false);
+        List<Group> groups = new RuleGroups().build(schema, List.of());
+        PromptBuilder.Prompt prompt =
+                new PromptBuilder(8000).groups(new AiGroupContext(schema, AiContext.Counts.of(schema), groups, false));
+        assertThat(prompt.tooLarge()).isFalse();
+        assertThat(prompt.trimmed()).isTrue();
+        assertThat(PromptBuilder.estimate(prompt.text())).isLessThanOrEqualTo(8000);
+        assertThat(prompt.text())
+                .contains("\"name\":\"Contract\"")
+                .contains("\"name\":\"Invoice\"")
+                .contains("\"name\":\"Staff\"")
+                .contains("\"name\":\"label number 1\"")
+                .doesNotContain("\"name\":\"label number 1000\"");
+    }
+
+    @Test
+    void redactedGroupNamesArePlaceholdersInAllPrompts() {
+        Group signed = AiTestData.ruleGroups().stream()
+                .filter(group -> group.name().equals("signed"))
+                .findFirst()
+                .orElseThrow();
+        Group ticked = new Group(signed.name(), signed.origin(), true, signed.sources(), null, null, false);
+        String source = "{'signal':'label','type':'tag','tag':'signed'}";
+        WorkingMapping mapping = JsonMapper.builder()
+                .build()
+                .readValue(
+                        ("{'id':'m-1','targetContentType':'signed','source':" + source + ",'properties':[{"
+                                        + "'sourceProperty':'signed','targetProperty':'contentType','dataType':'string',"
+                                        + "'generated':true}],'acceptedFlags':[],'status':'suggested',"
+                                        + "'reasonKey':'reason.tag','rev':1}")
+                                .replace('\'', '"'),
+                        WorkingMapping.class);
+        AiContext context = new AiContext(
+                FixtureSchemas.seed(),
+                new AiContext.Counts(5, 2, 15, 4),
+                List.of(ticked),
+                List.of("signed"),
+                List.of(),
+                List.of(mapping),
+                List.of(),
+                true);
+        String suggest = new PromptBuilder(100_000).suggest(context).text();
+        String chat = new PromptBuilder(100_000).chat(context, "Hi", List.of()).text();
+        String groups = new PromptBuilder(100_000)
+                .groups(AiTestData.groupContext(true, List.of(ticked)))
+                .text();
+        for (String text : List.of(suggest, chat, groups)) {
+            assertThat(text).doesNotContain("signed").contains("\"T1\"");
+        }
+        assertThat(suggest).contains("Groups of this run:\n[\"T1\"]").contains("\"targetContentType\":\"T1\"");
     }
 }

@@ -13,6 +13,7 @@ import org.springframework.ai.chat.client.ChatClient;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * The AI port over an OpenAI-compatible chat model (Docker Model Runner by default). The model must answer
@@ -41,6 +42,21 @@ public final class SpringAiPort implements AiPort {
         return call(prompts.chat(context, message, history));
     }
 
+    @Override
+    public AiGroupsResult groups(AiGroupContext context) {
+        PromptBuilder.Prompt prompt = prompts.groups(context);
+        if (prompt.tooLarge()) {
+            return AiGroupsResult.unavailable(AiReason.SCHEMA_TOO_LARGE);
+        }
+        String content;
+        try {
+            content = client.prompt().user(prompt.text()).call().content();
+        } catch (RuntimeException e) {
+            return AiGroupsResult.unavailable(reason(e));
+        }
+        return parseGroups(content, prompt);
+    }
+
     private AiResult call(PromptBuilder.Prompt prompt) {
         if (prompt.tooLarge()) {
             return AiResult.unavailable(AiReason.SCHEMA_TOO_LARGE);
@@ -54,19 +70,56 @@ public final class SpringAiPort implements AiPort {
         return parse(content, prompt);
     }
 
-    static AiResult parse(String content, PromptBuilder.Prompt prompt) {
+    /**
+     * The groups answer: {@code {"groups": [...]}}. Names are restored with the group spelling or token by
+     * token, reasons token by token, sources by value.
+     */
+    static AiGroupsResult parseGroups(String content, PromptBuilder.Prompt prompt) {
+        JsonNode root = object(content);
+        if (root == null || !root.path("groups").isArray()) {
+            return AiGroupsResult.unavailable(AiReason.INVALID_OUTPUT);
+        }
+        Redaction redaction = prompt.redaction();
+        List<JsonNode> list = new ArrayList<>();
+        for (JsonNode group : root.path("groups")) {
+            if (group instanceof ObjectNode object) {
+                if (object.path("name").isString()) {
+                    object.put(
+                            "name",
+                            redaction.restoreGroupName(object.path("name").asString()));
+                }
+                if (object.path("reason").isString()) {
+                    object.put(
+                            "reason",
+                            redaction.reverseText(object.path("reason").asString()));
+                }
+                redaction.reverse(object.path("sources"));
+            }
+            list.add(group);
+        }
+        return new AiGroupsResult(true, null, list, prompt.trimmed());
+    }
+
+    /** The first JSON object in the model text, or null. */
+    private static JsonNode object(String content) {
         if (content == null) {
-            return AiResult.unavailable(AiReason.INVALID_OUTPUT);
+            return null;
         }
         int start = content.indexOf('{');
         int end = content.lastIndexOf('}');
         if (start < 0 || end <= start) {
-            return AiResult.unavailable(AiReason.INVALID_OUTPUT);
+            return null;
         }
-        JsonNode root;
         try {
-            root = MAPPER.readTree(content.substring(start, end + 1));
+            return MAPPER.readTree(content.substring(start, end + 1));
         } catch (JacksonException e) {
+            return null;
+        }
+    }
+
+    static AiResult parse(String content, PromptBuilder.Prompt prompt) {
+        JsonNode root = object(content);
+        if (root == null) {
             return AiResult.unavailable(AiReason.INVALID_OUTPUT);
         }
         JsonNode operations = root.path("operations");

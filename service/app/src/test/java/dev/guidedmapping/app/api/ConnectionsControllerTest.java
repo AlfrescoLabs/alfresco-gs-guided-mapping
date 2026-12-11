@@ -135,11 +135,11 @@ class ConnectionsControllerTest {
     }
 
     @Test
-    void configListsConnectorsTargetsAndNamingTable() throws Exception {
+    void configListsConnectorsAndNamingTable() throws Exception {
         mvc.perform(withClient(get("/api/config")))
                 .andExpect(jsonPath("$.connectors[0].id").value("fake"))
                 .andExpect(jsonPath("$.connectors[0].namingColumn").value("alfresco"))
-                .andExpect(jsonPath("$.targets[0].name").value("Contract"))
+                .andExpect(jsonPath("$.targets").doesNotExist())
                 .andExpect(jsonPath("$.namingTable", hasSize(4)))
                 .andExpect(jsonPath("$.ai.available").value(false))
                 .andExpect(jsonPath("$.ai.reason").value("not-configured"))

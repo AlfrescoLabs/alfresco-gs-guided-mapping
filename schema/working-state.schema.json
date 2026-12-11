@@ -9,7 +9,8 @@
     "formatVersion": { "const": 1 },
     "generatedAt": { "type": "string", "format": "date-time" },
     "repository": { "$ref": "mapping.schema.json#/properties/repository" },
-    "mappings": { "type": "array", "items": { "$ref": "#/$defs/workingMapping" } }
+    "mappings": { "type": "array", "items": { "$ref": "#/$defs/workingMapping" } },
+    "groups": { "$ref": "mapping.schema.json#/$defs/groups" }
   },
   "$defs": {
     "workingMapping": {

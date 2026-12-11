@@ -21,15 +21,13 @@ import dev.guidedmapping.core.check.result.MappingCheck;
 import dev.guidedmapping.core.check.result.PreviewItem;
 import dev.guidedmapping.core.model.AcceptedFlag;
 import dev.guidedmapping.core.model.ContentTypeRow;
+import dev.guidedmapping.core.model.Group;
 import dev.guidedmapping.core.model.PropertyRow;
 import dev.guidedmapping.core.model.ReviewStatus;
 import dev.guidedmapping.core.model.SchemaValidator;
 import dev.guidedmapping.core.model.Source;
 import dev.guidedmapping.core.model.WorkingMapping;
 import dev.guidedmapping.core.model.WorkingState;
-import dev.guidedmapping.core.suggest.NameNormaliser;
-import dev.guidedmapping.core.targets.TargetType;
-import dev.guidedmapping.core.targets.TargetTypes;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -59,7 +57,6 @@ public final class CheckService {
     private static final JsonMapper MAPPER = JsonMapper.builder().build();
     private static final int PREVIEW = 10;
 
-    private final TargetTypes targets;
     private final SchemaValidator validator;
     private final FlagEngine flags;
     private final RandomGenerator random;
@@ -67,13 +64,11 @@ public final class CheckService {
     private final boolean secondaryChildrenNote;
 
     public CheckService(
-            TargetTypes targets,
             SchemaValidator validator,
             FlagEngine flags,
             RandomGenerator random,
             int sampleSize,
             boolean secondaryChildrenNote) {
-        this.targets = targets;
         this.validator = validator;
         this.flags = flags;
         this.random = random;
@@ -81,26 +76,22 @@ public final class CheckService {
         this.secondaryChildrenNote = secondaryChildrenNote;
     }
 
-    /** Validates the state and returns it with row 0 of every mapping regenerated. */
+    /** Validates the state and returns it with row 0 of every mapping regenerated from the groups. */
     public WorkingState validated(JsonNode state, RepositorySchema schema) {
         if (!validator.validateWorking(state).isEmpty()) {
             throw new RepositoryException(ErrorCode.INVALID_STATE, "Working state does not match its schema");
         }
         WorkingState parsed = MAPPER.treeToValue(state, WorkingState.class);
-        List<String> typeNames = schema.types().stream().map(TypeItem::qname).toList();
         List<WorkingMapping> mappings = parsed.mappings().stream()
-                .map(mapping -> withRowZero(mapping, typeNames))
+                .map(mapping -> withRowZero(mapping, parsed.groups()))
                 .toList();
-        return new WorkingState(parsed.formatVersion(), parsed.generatedAt(), parsed.repository(), mappings);
+        return new WorkingState(
+                parsed.formatVersion(), parsed.generatedAt(), parsed.repository(), mappings, parsed.groups());
     }
 
-    private WorkingMapping withRowZero(WorkingMapping mapping, List<String> typeNames) {
-        Optional<TargetType> target = targets.byName(mapping.targetContentType());
-        if (target.isEmpty()) {
-            return mapping;
-        }
+    private static WorkingMapping withRowZero(WorkingMapping mapping, List<Group> groups) {
         List<PropertyRow> rows = new ArrayList<>();
-        rows.add(ContentTypeRow.build(target.get(), typeNames));
+        rows.add(ContentTypeRow.build(mapping.targetContentType(), mapping.source(), groups));
         mapping.properties().stream().filter(row -> !row.markedGenerated()).forEach(rows::add);
         return new WorkingMapping(
                 mapping.id(),
@@ -128,7 +119,11 @@ public final class CheckService {
 
         List<Analysis> analyses = new ArrayList<>();
         for (int i = 0; i < mappings.size(); i++) {
-            analyses.add(analyse(i, mappings.get(i), references, index, earlier, idCounts));
+            Analysis analysis = analyse(i, mappings.get(i), references, index, earlier, idCounts);
+            analysis.repositoryType = ContentTypeRow.repositoryType(
+                            analysis.mapping.targetContentType(), analysis.mapping.source(), state.groups())
+                    .orElse(null);
+            analyses.add(analysis);
         }
         boolean export = request.mode() == Mode.EXPORT;
         Sample sample = null;
@@ -182,6 +177,7 @@ public final class CheckService {
         CountView count;
         List<SampleItem> matched = List.of();
         boolean indexCount;
+        String repositoryType;
 
         Analysis(int index, WorkingMapping mapping) {
             this.index = index;
@@ -202,10 +198,6 @@ public final class CheckService {
         }
         if (idCounts.getOrDefault(mapping.id(), 0) > 1) {
             analysis.flags.add(flags.duplicateId(mapping.id()));
-        }
-        if (targets.byName(mapping.targetContentType()).isEmpty()) {
-            analysis.flags.add(flags.unknownReference(
-                    FlagTarget.target(mapping.targetContentType()), mapping.targetContentType()));
         }
         analysis.resolved = references.source(mapping.source());
         analysis.sourceFound = analysis.resolved.found();
@@ -328,11 +320,16 @@ public final class CheckService {
         for (PropertyRow row : analysis.mapping.userRows()) {
             Optional<PropertyItem> property = index.property(row.sourceProperty());
             String title = property.map(PropertyItem::title).orElse(row.sourceProperty());
-            property.filter(item -> item.owner().kind() == PropertyOwner.Kind.TYPE)
-                    .flatMap(item -> linkedTarget(item.owner().qname()))
-                    .filter(owner -> !owner.equals(analysis.mapping.targetContentType()))
-                    .ifPresent(owner -> analysis.flags.add(
-                            flags.otherType(row.sourceProperty(), title, owner, analysis.mapping.targetContentType())));
+            if (analysis.repositoryType != null) {
+                property.filter(item -> item.owner().kind() == PropertyOwner.Kind.TYPE)
+                        .map(item -> item.owner().qname())
+                        .filter(owner -> !index.isSameOrSubtype(analysis.repositoryType, owner))
+                        .ifPresent(owner -> analysis.flags.add(flags.otherType(
+                                row.sourceProperty(),
+                                title,
+                                typeTitle(owner, index),
+                                typeTitle(analysis.repositoryType, index))));
+            }
             if (analysis.matched.size() >= flags.f3MinMatches()) {
                 long withValue = analysis.matched.stream()
                         .filter(item -> SampleMatcher.hasValue(item, row.sourceProperty()))
@@ -346,15 +343,8 @@ public final class CheckService {
         }
     }
 
-    /** The target linked to a repository type: explicit {@code repositoryTypes} first, else by name, in file order. */
-    private Optional<String> linkedTarget(String typeQname) {
-        for (TargetType target : targets.all()) {
-            if (target.repositoryTypes().contains(typeQname)
-                    || target.repositoryTypes().isEmpty() && target.matchesName(NameNormaliser.normalise(typeQname))) {
-                return Optional.of(target.name());
-            }
-        }
-        return Optional.empty();
+    private static String typeTitle(String qname, SchemaIndex index) {
+        return index.type(qname).map(TypeItem::title).orElse(qname);
     }
 
     private void overlaps(List<Analysis> analyses, OverlapDetector detector) {

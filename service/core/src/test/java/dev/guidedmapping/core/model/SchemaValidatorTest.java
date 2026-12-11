@@ -160,4 +160,53 @@ class SchemaValidatorTest {
         assertThat(validator.validateExport(json(file(mapping(LOCATION, row, "")))))
                 .anySatisfy(error -> assertThat(error.pointer()).contains("properties"));
     }
+
+    @ParameterizedTest
+    @ValueSource(strings = {" Contract", "Contract ", ""})
+    void targetNamesAreTrimmedAndNotEmpty(String name) {
+        String text = file(mapping(LOCATION, "", "")).replace("'Contract'", "'" + name + "'");
+        assertThat(validator.validateExport(json(text))).isNotEmpty();
+    }
+
+    @Test
+    void targetNamesHaveAtMostOneHundredCharacters() {
+        String text = file(mapping(LOCATION, "", "")).replace("'Contract'", "'" + "a".repeat(101) + "'");
+        assertThat(validator.validateExport(json(text))).isNotEmpty();
+        String ok = file(mapping(LOCATION, "", "")).replace("'Contract'", "'" + "a".repeat(100) + "'");
+        assertThat(validator.validateExport(json(ok))).isEmpty();
+    }
+
+    private static final String GROUP = "{'name':'Contract','origin':'rules','ticked':false,'sources':[" + LOCATION
+            + "]," + "'repositoryType':'acme:contract','suggestionsDone':false}";
+
+    @Test
+    void groupsAreValid() {
+        assertThat(validator.validateGroups(json("[" + GROUP + "]"))).isEmpty();
+    }
+
+    @Test
+    void groupsRefuseUnknownFieldsOriginsAndPropertySources() {
+        assertThat(validator.validateGroups(json("[" + GROUP.replace("'ticked'", "'extra':1,'ticked'") + "]")))
+                .isNotEmpty();
+        assertThat(validator.validateGroups(json("[" + GROUP.replace("'rules'", "'robot'") + "]")))
+                .isNotEmpty();
+        String property = "{'signal':'property','type':'property','property':'cm:author','value':'Lilian'}";
+        assertThat(validator.validateGroups(json("[" + GROUP.replace(LOCATION, property) + "]")))
+                .isNotEmpty();
+    }
+
+    @Test
+    void aWorkingStateMayCarryGroups() {
+        String state = "{'formatVersion':1,'mappings':[],'groups':[" + GROUP + "]}";
+        assertThat(validator.validateWorking(json(state))).isEmpty();
+    }
+
+    @Test
+    void aiGroupsNeedAReasonAndAtLeastOneSource() {
+        String group = "{'name':'Contract EMEA','sources':[" + LOCATION + "],'reason':'Split by region.'}";
+        assertThat(validator.validateAiGroup(json(group))).isEmpty();
+        assertThat(validator.validateAiGroup(json(group.replace(",'reason':'Split by region.'", ""))))
+                .isNotEmpty();
+        assertThat(validator.validateAiGroup(json(group.replace(LOCATION, "")))).isNotEmpty();
+    }
 }

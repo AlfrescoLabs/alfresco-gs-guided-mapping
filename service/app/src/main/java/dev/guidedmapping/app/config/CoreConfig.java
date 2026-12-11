@@ -2,25 +2,27 @@ package dev.guidedmapping.app.config;
 
 import dev.guidedmapping.ai.AiSettings;
 import dev.guidedmapping.app.net.HostGuard;
+import dev.guidedmapping.core.ai.GroupValidator;
 import dev.guidedmapping.core.ai.OperationValidator;
 import dev.guidedmapping.core.check.CheckService;
 import dev.guidedmapping.core.check.FlagEngine;
 import dev.guidedmapping.core.export.ExportWriter;
+import dev.guidedmapping.core.groups.RuleGroups;
 import dev.guidedmapping.core.model.SchemaValidator;
 import dev.guidedmapping.core.suggest.RuleSuggester;
 import dev.guidedmapping.core.targets.NamingTable;
 import dev.guidedmapping.core.targets.NamingTableLoader;
-import dev.guidedmapping.core.targets.TargetTypes;
-import dev.guidedmapping.core.targets.TargetTypesLoader;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.nio.file.Path;
 import java.time.Clock;
 import java.util.SplittableRandom;
 import java.util.random.RandomGenerator;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.ResourceLoader;
 import tools.jackson.databind.json.JsonMapper;
@@ -29,16 +31,6 @@ import tools.jackson.databind.json.JsonMapper;
 @Configuration
 @EnableConfigurationProperties(GmProperties.class)
 public class CoreConfig {
-
-    @Bean
-    TargetTypes targetTypes(GmProperties properties, ResourceLoader loader) {
-        Resource resource = loader.getResource(properties.targetsFile());
-        try (InputStream input = resource.getInputStream()) {
-            return TargetTypesLoader.load(input, fileName(resource, "targets.yml"));
-        } catch (IOException e) {
-            throw new UncheckedIOException("Cannot read " + properties.targetsFile(), e);
-        }
-    }
 
     @Bean
     NamingTable namingTable(GmProperties properties, ResourceLoader loader) {
@@ -71,6 +63,16 @@ public class CoreConfig {
     }
 
     @Bean
+    RuleGroups ruleGroups() {
+        return new RuleGroups();
+    }
+
+    @Bean
+    TargetsLeftoverCheck targetsLeftoverCheck(Environment environment) {
+        return new TargetsLeftoverCheck(environment, Path.of("/config"));
+    }
+
+    @Bean
     FlagEngine flagEngine(GmProperties properties) {
         return new FlagEngine(
                 properties.check().f3MinShare(), properties.check().f3MinMatches());
@@ -78,13 +80,8 @@ public class CoreConfig {
 
     @Bean
     CheckService checkService(
-            TargetTypes targets,
-            SchemaValidator validator,
-            FlagEngine flags,
-            RandomGenerator random,
-            GmProperties properties) {
+            SchemaValidator validator, FlagEngine flags, RandomGenerator random, GmProperties properties) {
         return new CheckService(
-                targets,
                 validator,
                 flags,
                 random,
@@ -103,9 +100,13 @@ public class CoreConfig {
     }
 
     @Bean
-    OperationValidator operationValidator(SchemaValidator schemaValidator, TargetTypes targets) {
-        return new OperationValidator(
-                schemaValidator, targets, JsonMapper.builder().build());
+    OperationValidator operationValidator(SchemaValidator schemaValidator) {
+        return new OperationValidator(schemaValidator, JsonMapper.builder().build());
+    }
+
+    @Bean
+    GroupValidator groupValidator(SchemaValidator schemaValidator) {
+        return new GroupValidator(schemaValidator, JsonMapper.builder().build());
     }
 
     @Bean

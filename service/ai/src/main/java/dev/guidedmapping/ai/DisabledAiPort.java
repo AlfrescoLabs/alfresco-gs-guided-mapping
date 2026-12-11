@@ -21,4 +21,9 @@ public final class DisabledAiPort implements AiPort {
     public AiResult chat(AiContext context, String message, List<ChatTurn> history) {
         return AiResult.unavailable(reason);
     }
+
+    @Override
+    public AiGroupsResult groups(AiGroupContext context) {
+        return AiGroupsResult.unavailable(reason);
+    }
 }

@@ -22,6 +22,7 @@
   },
   "$defs": {
     "nonEmpty": { "type": "string", "minLength": 1 },
+    "targetName": { "type": "string", "minLength": 1, "maxLength": 100, "pattern": "^\\S(.*\\S)?$" },
     "source": {
       "oneOf": [
         {
@@ -152,7 +153,7 @@
       "required": ["id", "targetContentType", "source", "properties", "acceptedFlags"],
       "properties": {
         "id": { "type": "string" },
-        "targetContentType": { "$ref": "#/$defs/nonEmpty" },
+        "targetContentType": { "$ref": "#/$defs/targetName" },
         "source": { "$ref": "#/$defs/source" },
         "properties": {
           "type": "array",
@@ -174,9 +175,41 @@
       "additionalProperties": false,
       "properties": {
         "id": { "type": "string", "pattern": "^(m|new)-[0-9]+$" },
-        "targetContentType": { "$ref": "#/$defs/nonEmpty" },
+        "targetContentType": { "$ref": "#/$defs/targetName" },
         "source": { "$ref": "#/$defs/source" },
         "properties": { "type": "array", "items": { "$ref": "#/$defs/propertyRow" } }
+      }
+    },
+    "groupSource": {
+      "allOf": [
+        { "$ref": "#/$defs/source" },
+        { "properties": { "type": { "enum": ["folder", "contentType", "tag", "category"] } } }
+      ]
+    },
+    "group": {
+      "type": "object",
+      "required": ["name", "origin", "ticked", "sources", "suggestionsDone"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "$ref": "#/$defs/targetName" },
+        "origin": { "enum": ["rules", "ai", "user"] },
+        "ticked": { "type": "boolean" },
+        "sources": { "type": "array", "items": { "$ref": "#/$defs/groupSource" } },
+        "repositoryType": { "$ref": "#/$defs/nonEmpty" },
+        "reason": { "type": "string" },
+        "suggestionsDone": { "type": "boolean" }
+      }
+    },
+    "groups": { "type": "array", "items": { "$ref": "#/$defs/group" } },
+    "aiGroup": {
+      "type": "object",
+      "required": ["name", "sources", "reason"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "$ref": "#/$defs/targetName" },
+        "sources": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/groupSource" } },
+        "repositoryType": { "$ref": "#/$defs/nonEmpty" },
+        "reason": { "type": "string" }
       }
     }
   }
