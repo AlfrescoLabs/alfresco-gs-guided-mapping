@@ -94,6 +94,16 @@ public class FakeConnector implements Connector {
     }
 
     @Override
+    public String createdDateProperty() {
+        return "cm:created";
+    }
+
+    @Override
+    public List<String> defaultCategoryRoots() {
+        return List.of("Regions", "Languages", "Software Document Classification");
+    }
+
+    @Override
     public ConnectionInfo testConnection(ConnectionSettings settings) {
         count("testConnection");
         if (!PASSWORD.equals(new String(settings.password()))) {

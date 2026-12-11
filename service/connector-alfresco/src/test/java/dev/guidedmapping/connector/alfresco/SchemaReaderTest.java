@@ -27,6 +27,7 @@ import dev.guidedmapping.connector.api.model.SchemaLimits;
 import dev.guidedmapping.connector.api.model.TagItem;
 import dev.guidedmapping.connector.api.model.TypeItem;
 import java.util.List;
+import org.assertj.core.groups.Tuple;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -178,7 +179,8 @@ class SchemaReaderTest {
                         "Contract",
                         "cm:content",
                         List.of("acme:regional", "cm:titled"),
-                        List.of("acme:number", "acme:pages", "acme:signedOn", "acme:partner")));
+                        List.of("acme:number", "acme:pages", "acme:signedOn", "acme:partner"),
+                        true));
         assertThat(schema.aspects())
                 .containsExactly(new AspectItem("acme:regional", "Regional", List.of("acme:country")));
         PropertyOwner contract = new PropertyOwner(PropertyOwner.Kind.TYPE, "acme:contract");
@@ -197,6 +199,83 @@ class SchemaReaderTest {
         server.verify(0, getRequestedFor(urlPathEqualTo(API + "/types/cm:content")));
         server.verify(0, getRequestedFor(urlPathEqualTo(API + "/aspects/acme:regional")));
         server.verify(0, getRequestedFor(urlPathEqualTo(API + "/aspects/cm:titled")));
+    }
+
+    @Test
+    void folderBelowACustomRootHasItsDepthBelowThatRoot() {
+        String root = "/app:company_home/cm:Projects/cm:Alpha";
+        stubFolders(root, 1, folder("p1", "/Company Home/Projects/Alpha", "Plans"));
+        stubFolders(root, 2, folder("p2", "/Company Home/Projects/Alpha/Plans", "2025"));
+
+        RepositorySchema schema = read(new SchemaLimits(2000, 2, 1000, 1000, 5, 100), List.of(root));
+
+        assertThat(schema.locations())
+                .containsExactly(
+                        new LocationItem("p1", "/Projects/Alpha/Plans", "Projects / Alpha / Plans", 1),
+                        new LocationItem("p2", "/Projects/Alpha/Plans/2025", "Projects / Alpha / Plans / 2025", 2));
+    }
+
+    @Test
+    void documentFlagFollowsTheParentTypes() {
+        server.stubFor(get(urlPathEqualTo(API + "/types"))
+                .withQueryParam("include", equalTo("properties"))
+                .willReturn(okJson(list(
+                        type("acme:contract", "cm:content"),
+                        type("acme:special", "acme:contract"),
+                        type("acme:project", "cm:folder"),
+                        type("acme:record", "rma:record"),
+                        type("acme:otherRecord", "rma:record"),
+                        type("acme:orphan", null)))));
+        for (String qname :
+                List.of("acme:contract", "acme:special", "acme:project", "acme:record", "acme:otherRecord")) {
+            stubTypeDetail(qname);
+        }
+        server.stubFor(get(urlPathEqualTo(API + "/types/acme:orphan"))
+                .willReturn(okJson("{\"entry\": {\"id\": \"acme:orphan\", \"properties\": []}}")));
+        // rma:record is in a skipped model; it is read once, for both of its subtypes.
+        server.stubFor(get(urlPathEqualTo(API + "/types/rma:record"))
+                .willReturn(okJson("{\"entry\": {\"id\": \"rma:record\", \"parentId\": \"cm:content\"}}")));
+        server.stubFor(get(urlPathEqualTo(API + "/types/cm:content")).willReturn(serverError()));
+        server.stubFor(get(urlPathEqualTo(API + "/types/cm:folder")).willReturn(serverError()));
+
+        RepositorySchema schema = read(SchemaLimits.defaults(), List.of(StubSettings.SITES_ROOT));
+
+        assertThat(schema.types())
+                .extracting(TypeItem::qname, TypeItem::document)
+                .containsExactly(
+                        Tuple.tuple("acme:contract", true),
+                        Tuple.tuple("acme:special", true),
+                        Tuple.tuple("acme:project", false),
+                        Tuple.tuple("acme:record", true),
+                        Tuple.tuple("acme:otherRecord", true),
+                        Tuple.tuple("acme:orphan", false));
+        server.verify(1, getRequestedFor(urlPathEqualTo(API + "/types/rma:record")));
+        server.verify(0, getRequestedFor(urlPathEqualTo(API + "/types/cm:content")));
+        server.verify(0, getRequestedFor(urlPathEqualTo(API + "/types/cm:folder")));
+    }
+
+    private static String type(String qname, String parent) {
+        String parentField = parent == null ? "" : ", \"parentId\": \"" + parent + "\"";
+        return """
+                {"id": "%s"%s,
+                 "model": {"id": "acme:model", "namespaceUri": "http://www.acme.com/model/1.0"},
+                 "properties": []}
+                """.formatted(qname, parentField);
+    }
+
+    private static void stubTypeDetail(String qname) {
+        server.stubFor(get(urlPathEqualTo(API + "/types/" + qname))
+                .willReturn(okJson("{\"entry\": {\"id\": \"%s\", \"parentId\": \"%s\", \"properties\": []}}"
+                        .formatted(qname, parentOf(qname)))));
+    }
+
+    private static String parentOf(String qname) {
+        return switch (qname) {
+            case "acme:contract" -> "cm:content";
+            case "acme:special" -> "acme:contract";
+            case "acme:project" -> "cm:folder";
+            default -> "rma:record";
+        };
     }
 
     @Test

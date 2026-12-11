@@ -21,6 +21,12 @@ public class AlfrescoConnector implements Connector {
 
     static final String SCHEMA_TAGS_KEY = "alfresco.schemaTags";
 
+    static final String CREATED_DATE_PROPERTY = "cm:created";
+
+    /** The category roots of a new Alfresco repository. */
+    static final List<String> DEFAULT_CATEGORY_ROOTS =
+            List.of("Regions", "Languages", "Software Document Classification");
+
     @Override
     public String id() {
         return "alfresco";
@@ -29,6 +35,16 @@ public class AlfrescoConnector implements Connector {
     @Override
     public String namingColumn() {
         return "alfresco";
+    }
+
+    @Override
+    public String createdDateProperty() {
+        return CREATED_DATE_PROPERTY;
+    }
+
+    @Override
+    public List<String> defaultCategoryRoots() {
+        return DEFAULT_CATEGORY_ROOTS;
     }
 
     @Override

@@ -12,17 +12,22 @@ import dev.guidedmapping.connector.api.model.SchemaLimits;
 import dev.guidedmapping.connector.api.model.TagItem;
 import dev.guidedmapping.connector.api.model.TypeItem;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 import tools.jackson.databind.JsonNode;
 
 /** Reads the schema within the caps: locations, types, aspects, properties, tags and categories. */
 final class SchemaReader {
+
+    private static final String CONTENT = "cm:content";
+    private static final String FOLDER = "cm:folder";
 
     private final AlfrescoApi api;
     private final ConnectionSettings settings;
@@ -67,9 +72,12 @@ final class SchemaReader {
         }
         List<TypeItem> types = new ArrayList<>();
         Map<String, Set<String>> typeProperties = new LinkedHashMap<>();
+        Map<String, String> readParents = new HashMap<>();
         for (JsonNode type : typeNodes) {
             typeProperties.put(type.path("id").asText(), ids(type.path("properties")));
+            readParents.put(type.path("id").asText(), type.path("parentId").asText(null));
         }
+        Map<String, Optional<String>> fetchedParents = new HashMap<>();
         for (JsonNode type : typeNodes) {
             String qname = type.path("id").asText();
             String parent = type.path("parentId").asText(null);
@@ -87,7 +95,13 @@ final class SchemaReader {
                 properties.putIfAbsent(
                         id, property(property, new PropertyOwner(PropertyOwner.Kind.TYPE, qname), tokenised));
             }
-            types.add(new TypeItem(qname, type.path("title").asText(qname), parent, mandatory, own));
+            types.add(new TypeItem(
+                    qname,
+                    type.path("title").asText(qname),
+                    parent,
+                    mandatory,
+                    own,
+                    isDocument(qname, readParents, fetchedParents)));
         }
         List<TagItem> tags = tags();
         CategoryReader.Result categories =
@@ -130,7 +144,8 @@ final class SchemaReader {
                         String stored = PathForms.fromSearchPath(
                                         node.path("path").path("name").asText()) + "/"
                                 + node.path("name").asText();
-                        found.put(id, new LocationItem(id, stored, PathForms.display(stored), PathForms.depth(stored)));
+                        // The loop depth is the depth below the queried root, also for a custom root.
+                        found.put(id, new LocationItem(id, stored, PathForms.display(stored), depth));
                     }
                     skip += limits.pageSize();
                 } while (AlfrescoApi.hasMore(page));
@@ -167,6 +182,34 @@ final class SchemaReader {
             skip += limits.pageSize();
         } while (AlfrescoApi.hasMore(page));
         return result;
+    }
+
+    /**
+     * Follows the parent types up to {@code cm:content} (a document type) or {@code cm:folder}. Parents in
+     * the read models come from the list; a parent in a skipped model is read once with
+     * {@code GET /types/{id}}. The two stop types are checked before any call.
+     */
+    private boolean isDocument(
+            String qname, Map<String, String> readParents, Map<String, Optional<String>> fetchedParents) {
+        Set<String> seen = new HashSet<>();
+        String current = qname;
+        while (current != null && !current.isEmpty() && seen.add(current)) {
+            if (current.equals(CONTENT)) {
+                return true;
+            }
+            if (current.equals(FOLDER)) {
+                return false;
+            }
+            current = readParents.containsKey(current)
+                    ? readParents.get(current)
+                    : fetchedParents.computeIfAbsent(current, this::fetchParent).orElse(null);
+        }
+        return false;
+    }
+
+    private Optional<String> fetchParent(String qname) {
+        JsonNode entry = api.get(AlfrescoApi.API + "/types/" + qname, Map.of()).path("entry");
+        return Optional.ofNullable(entry.path("parentId").asText(null));
     }
 
     private List<TagItem> tags() {

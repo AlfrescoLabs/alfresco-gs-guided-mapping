@@ -39,13 +39,15 @@ public final class FixtureSchemas {
                         "Contract",
                         "cm:content",
                         List.of("acme:regional"),
-                        List.of("acme:contractType", "acme:counterparty", "acme:effectiveDate", "acme:status")),
+                        List.of("acme:contractType", "acme:counterparty", "acme:effectiveDate", "acme:status"),
+                        true),
                 new TypeItem(
                         "acme:invoice",
                         "Invoice",
                         "cm:content",
                         List.of("acme:regional"),
-                        List.of("acme:vendor", "acme:amount", "acme:invoiceDate")));
+                        List.of("acme:vendor", "acme:amount", "acme:invoiceDate"),
+                        true));
         List<AspectItem> aspects = List.of(new AspectItem("acme:regional", "Regional", List.of("acme:country")));
         List<PropertyItem> properties = new ArrayList<>();
         properties.add(common("cm:name", "Name", DataType.STRING));

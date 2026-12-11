@@ -23,6 +23,15 @@ public interface Connector {
     /** Column key of this connector in the naming table. */
     String namingColumn();
 
+    /** The property that holds the creation date of an item, for example {@code cm:created}. */
+    String createdDateProperty();
+
+    /**
+     * First-level category paths that the repository creates by default; they give no rule group. The values
+     * are compared with {@link CategoryItem#path()}.
+     */
+    List<String> defaultCategoryRoots();
+
     ConnectionInfo testConnection(ConnectionSettings settings);
 
     RepositorySchema readSchema(ConnectionSettings settings);
