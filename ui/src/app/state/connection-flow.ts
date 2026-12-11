@@ -2,7 +2,8 @@ import { inject, Injectable } from '@angular/core';
 import { AiAssistant } from '../ai/ai-assistant';
 import { ApiService } from '../api/api.service';
 import { AddConnectionRequest, ConnectionResponse } from '../model/api';
-import { ConnectionDescriptor, LocalPersistence } from './local-persistence';
+import { GroupFlow } from './group-flow';
+import { ConnectionDescriptor, LocalPersistence, migrateSaved } from './local-persistence';
 import { MappingStore } from './mapping-store';
 
 /** Connect, switch, read the schema, disconnect and sign in again; keeps store and browser storage in step. */
@@ -12,6 +13,7 @@ export class ConnectionFlow {
   private readonly store = inject(MappingStore);
   private readonly persistence = inject(LocalPersistence);
   private readonly assistant = inject(AiAssistant);
+  private readonly groupFlow = inject(GroupFlow);
 
   /** Descriptors in browser storage that the server session does not know (shown as "sign in again"). */
   signInAgain(): ConnectionDescriptor[] {
@@ -79,6 +81,7 @@ export class ConnectionFlow {
     }
     const response = await this.api.readSchema(id);
     this.store.setSchema(response.schema);
+    void this.groupFlow.afterSchemaRead();
   }
 
   /** Removes the connection and its descriptor. The saved mappings of the identity stay for a later sign-in. */
@@ -92,18 +95,29 @@ export class ConnectionFlow {
     this.persistence.setActiveIdentity(null);
     this.store.connections.set(this.store.connections().filter((item) => item.id !== connection.id));
     this.store.activeConnectionId.set(null);
+    this.groupFlow.reset();
     this.store.loadIdentity(null, [], null, [], null);
   }
 
+  /**
+   * Loads the saved state of an identity. A state of version 0.1.1 gets its groups here; its rule and AI
+   * groups come with the next schema read.
+   */
   private restore(identity: string): void {
     this.assistant.clear();
+    this.groupFlow.reset();
     const saved = this.persistence.load(identity);
+    const migrated = saved ? migrateSaved(saved) : { entries: [], groups: [], changed: false };
     this.store.loadIdentity(
       identity,
-      saved?.entries ?? [],
+      migrated.entries,
       saved?.schema ?? null,
       saved?.previousSchemaSources ?? [],
       saved?.baselineSampleId ?? null,
+      migrated.groups,
     );
+    if (migrated.changed) {
+      this.persistence.report('storage.namesChanged');
+    }
   }
 }

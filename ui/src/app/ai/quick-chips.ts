@@ -1,22 +1,28 @@
-import { TargetType } from '../model/api';
-import { Entry } from '../model/mapping';
+import { groupKey } from '../model/group-names';
+import { Entry, Group } from '../model/mapping';
 
 export interface Chip {
   textKey: string;
   params: Record<string, string>;
   /** "suggest" calls the suggest endpoint; "chat" sends the chip text as the message. */
   kind: 'suggest' | 'chat';
+  /** When set, the chip is disabled and this text says why. */
+  disabledKey?: string;
 }
 
 const SPLIT_PROPERTIES = ['country', 'region'];
 
 /**
- * The quick chips: "Suggest more mappings" and "Explain the flags" always; then "Split <targets> by
- * <property>" for the first mapping with a country or region row, and "Add <property> to <targets>" for the
- * first mapping that misses a property its target type lists.
+ * The quick chips: "Suggest more mappings" and "Explain the flags" always, and "Split <targets> by
+ * <property>" for the first mapping with a country or region row. "Suggest more mappings" only adds, for
+ * the ticked groups that have no mapping; it is disabled when there is none.
  */
-export function quickChips(entries: Entry[], targets: TargetType[]): Chip[] {
-  const chips: Chip[] = [{ textKey: 'ai.chip.more', params: {}, kind: 'suggest' }];
+export function quickChips(entries: Entry[], groups: Group[]): Chip[] {
+  const mapped = new Set(entries.map((entry) => groupKey(entry.mapping.targetContentType)));
+  const open = groups.some((group) => group.ticked && !mapped.has(groupKey(group.name)));
+  const chips: Chip[] = [
+    { textKey: 'ai.chip.more', params: {}, kind: 'suggest', ...(open ? {} : { disabledKey: 'ai.chip.more.empty' }) },
+  ];
   const plural = (name: string) => name.toLowerCase() + 's';
   for (const entry of entries) {
     const row = entry.mapping.properties.find(
@@ -26,22 +32,6 @@ export function quickChips(entries: Entry[], targets: TargetType[]): Chip[] {
       chips.push({
         textKey: 'ai.chip.split',
         params: { targetPlural: plural(entry.mapping.targetContentType), property: row.targetProperty.toLowerCase() },
-        kind: 'chat',
-      });
-      break;
-    }
-  }
-  for (const entry of entries) {
-    const target = targets.find((item) => item.name === entry.mapping.targetContentType);
-    if (!target) {
-      continue;
-    }
-    const mapped = new Set(entry.mapping.properties.map((row) => row.targetProperty));
-    const missing = target.properties.find((property) => !mapped.has(property.name));
-    if (missing) {
-      chips.push({
-        textKey: 'ai.chip.add',
-        params: { property: (missing.title || missing.name).toLowerCase(), targetPlural: plural(target.name) },
         kind: 'chat',
       });
       break;

@@ -17,16 +17,11 @@
       <button mat-stroked-button type="button" data-testid="add-mapping" (click)="add()">
         {{ 'review.add' | translate }}
       </button>
-      <span class="gm-templates-label">{{ 'review.templates' | translate }}</span>
-      @for (template of templates; track template) {
-        <span [matTooltip]="'review.templatesTooltip' | translate">
-          <button mat-stroked-button type="button" disabled [attr.data-testid]="'template-' + template">
-            {{ 'review.template.' + template | translate }}
-          </button>
-        </span>
-      }
     </div>
-    @if (error(); as key) {
+    @if (runner.running()) {
+      <mat-progress-bar mode="indeterminate" [attr.aria-label]="'common.loading' | translate" />
+    }
+    @if (runner.error(); as key) {
       <p class="gm-error" role="alert">{{ key | translate }}</p>
     }
   </mat-card-content>

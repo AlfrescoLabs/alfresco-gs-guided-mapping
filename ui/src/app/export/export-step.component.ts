@@ -128,8 +128,8 @@ export class ExportStepComponent implements OnInit, OnDestroy {
         if (moved) {
           this.drafts.open({
             index: moved.index,
-            source: effect.clear === 'source' ? null : moved.mapping.source,
-            targetContentType: effect.clear === 'target' ? '' : moved.mapping.targetContentType,
+            source: null,
+            targetContentType: moved.mapping.targetContentType,
             properties: userRows(moved.mapping),
           });
           void this.router.navigate(['/review']);

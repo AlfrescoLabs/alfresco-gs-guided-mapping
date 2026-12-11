@@ -1,22 +1,23 @@
-import { TargetType } from './api';
-import { PropertyRow } from './mapping';
-import { normaliseName } from './name-normaliser';
+import { findGroup } from './group-names';
+import { Group, PropertyRow, Source } from './mapping';
 
-/** Row 0 of a mapping, built like ContentTypeRow.java: explicit link, else name match (first QName), else the target name. */
-export function contentTypeRow(target: TargetType, repositoryTypes: string[]): PropertyRow {
+/**
+ * The repository type of a mapping, as ContentTypeRow.java: the type of its type source, else the
+ * repository type of its group.
+ */
+export function repositoryTypeOf(targetContentType: string, source: Source, groups: Group[]): string | undefined {
+  if (source.type === 'contentType') {
+    return source.contentType;
+  }
+  return findGroup(groups, targetContentType)?.repositoryType;
+}
+
+/** Row 0 of a mapping: the repository type of the mapping, else the target content type name. */
+export function contentTypeRow(targetContentType: string, source: Source, groups: Group[]): PropertyRow {
   return {
-    sourceProperty: sourceProperty(target, repositoryTypes),
+    sourceProperty: repositoryTypeOf(targetContentType, source, groups) ?? targetContentType,
     targetProperty: 'contentType',
     dataType: 'string',
     generated: true,
   };
-}
-
-function sourceProperty(target: TargetType, repositoryTypes: string[]): string {
-  if (target.repositoryTypes.length > 0) {
-    return target.repositoryTypes[0];
-  }
-  const names = [target.name, ...target.synonyms].map(normaliseName);
-  const linked = [...repositoryTypes].sort().find((qname) => names.includes(normaliseName(qname)));
-  return linked ?? target.name;
 }

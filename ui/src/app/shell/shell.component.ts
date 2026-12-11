@@ -58,6 +58,10 @@ export class ShellComponent implements OnDestroy {
   private readonly stepper = viewChild(MatStepper);
   readonly hasSchema = computed(() => this.store.schema() !== null);
   readonly hasMappings = computed(() => this.store.entries().length > 0);
+  /** Step 2 needs a schema and a ticked group or a mapping (as the review guard). */
+  readonly canReview = computed(
+    () => this.hasSchema() && (this.store.groups().some((group) => group.ticked) || this.hasMappings()),
+  );
   readonly showSide = computed(() => this.step() !== 'connect');
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -68,6 +72,7 @@ export class ShellComponent implements OnDestroy {
     });
     effect(() => {
       this.store.entries();
+      this.store.groups();
       this.store.schema();
       this.store.baselineSampleId();
       const identity = this.store.identity();
@@ -100,7 +105,7 @@ export class ShellComponent implements OnDestroy {
   reachable(step: Step): boolean {
     return (
       step === 'connect' ||
-      (step === 'review' && this.hasSchema()) ||
+      (step === 'review' && this.canReview()) ||
       (step === 'export' && this.hasSchema() && this.hasMappings())
     );
   }
@@ -147,6 +152,7 @@ export class ShellComponent implements OnDestroy {
         schema: this.store.schema(),
         previousSchemaSources: this.store.previousSchemaSources(),
         baselineSampleId: this.store.baselineSampleId(),
+        groups: this.store.groups(),
       });
     }, SAVE_DEBOUNCE_MS);
   }

@@ -42,7 +42,7 @@ export type ActionEffect =
   | { kind: 'acceptFlag' }
   | { kind: 'removeProperty'; property: string }
   | { kind: 'removeRow'; targetProperty: string }
-  | { kind: 'toDraft'; clear: 'source' | 'target' }
+  | { kind: 'toDraft'; clear: 'source' }
   | { kind: 'newId' }
   | { kind: 'delete' }
   | { kind: 'none' };
@@ -63,8 +63,6 @@ export function actionEffect(action: string, flag: Flag): ActionEffect {
           return { kind: 'removeProperty', property: flag.target.value };
         case 'source':
           return { kind: 'toDraft', clear: 'source' };
-        case 'target':
-          return { kind: 'toDraft', clear: 'target' };
         case 'id':
           return { kind: 'newId' };
         default:

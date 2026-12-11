@@ -7,12 +7,9 @@ import { provideRouter, Routes } from '@angular/router';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import en from '../../assets/i18n/en.json';
 import { ConfigResponse, RepositorySchema } from '../model/api';
+import { Group } from '../model/mapping';
 
 export const CONFIG: ConfigResponse = {
-  targets: [
-    { name: 'Contract', synonyms: [], repositoryTypes: ['acme:contract'], properties: [] },
-    { name: 'Invoice', synonyms: [], repositoryTypes: ['acme:invoice'], properties: [] },
-  ],
   namingTable: [
     { signal: 'Location', hint: 'where an item lives', values: { alfresco: 'Folder', nuxeo: 'Workspace and folder' } },
   ],
@@ -118,24 +115,25 @@ export const SEED_SCHEMA: RepositorySchema = {
   approximateTotals: false,
 };
 
-export const SEED_CONFIG: ConfigResponse = {
-  ...CONFIG,
-  targets: [
-    {
-      name: 'Contract',
-      synonyms: [],
-      repositoryTypes: [],
-      properties: [
-        { name: 'createdDate', title: 'Created date', dataType: 'datetime' },
-        { name: 'contractType', title: 'Contract type', dataType: 'string' },
-      ],
-    },
-    {
-      name: 'Invoice',
-      synonyms: [],
-      repositoryTypes: [],
-      properties: [{ name: 'vendor', title: 'Vendor', dataType: 'string' }],
-    },
-    { name: 'HR document', synonyms: [], repositoryTypes: [], properties: [] },
-  ],
-};
+export const SEED_CONFIG: ConfigResponse = { ...CONFIG };
+
+/** Ticked groups of the main flow: Contract and Invoice with their repository types, and HR document. */
+export const SEED_GROUPS: Group[] = [
+  {
+    name: 'Contract',
+    origin: 'rules',
+    ticked: true,
+    sources: [],
+    repositoryType: 'acme:contract',
+    suggestionsDone: false,
+  },
+  {
+    name: 'Invoice',
+    origin: 'rules',
+    ticked: true,
+    sources: [],
+    repositoryType: 'acme:invoice',
+    suggestionsDone: false,
+  },
+  { name: 'HR document', origin: 'user', ticked: true, sources: [], suggestionsDone: false },
+];

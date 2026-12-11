@@ -1,0 +1,115 @@
+<section class="gm-groups" data-testid="group-list" [attr.aria-label]="'groups.title' | translate">
+  <h3 class="gm-groups-title">{{ 'groups.title' | translate }}</h3>
+  <p class="gm-groups-intro">{{ 'groups.intro' | translate }}</p>
+
+  @if (flow.working()) {
+    <p class="gm-groups-note" role="status">{{ 'groups.aiWorking' | translate }}</p>
+    <mat-progress-bar mode="indeterminate" [attr.aria-label]="'groups.aiWorking' | translate" />
+  }
+  @if (unavailableReason(); as reason) {
+    <p class="gm-groups-note" role="status" data-testid="groups-ai-unavailable">
+      {{ 'groups.aiUnavailable' | translate: { reason: ('ai.reason.' + reason | translate) } }}
+    </p>
+  }
+  @if (flow.trimmed()) {
+    <p class="gm-groups-note" role="status">{{ 'groups.trimmed' | translate }}</p>
+  }
+  @for (item of flow.dropped(); track $index) {
+    <p class="gm-groups-note" role="status" data-testid="groups-dropped">
+      {{ 'groups.dropped' | translate: { name: item.name, detail: (item.textKey | translate) } }}
+    </p>
+  }
+  @if (flow.error(); as key) {
+    <p class="gm-groups-error" role="alert">{{ key | translate }}</p>
+  }
+
+  <ul class="gm-group-rows">
+    @for (group of shown(); track key(group)) {
+      <li class="gm-group-row" data-testid="group">
+        @if (renaming() === key(group)) {
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="gm-rename">
+            <mat-label>{{ 'groups.rename' | translate }}</mat-label>
+            <input
+              matInput
+              data-testid="group-rename-input"
+              [value]="renameText()"
+              (input)="renameText.set($any($event.target).value)"
+              (keydown.enter)="finishRename(group)"
+              (keydown.escape)="cancelRename()"
+              (blur)="finishRename(group)"
+            />
+            @if (renameError(); as error) {
+              <mat-hint class="gm-groups-error" role="alert">{{ error | translate }}</mat-hint>
+            }
+          </mat-form-field>
+        } @else {
+          <mat-checkbox data-testid="group-tick" [checked]="group.ticked" (change)="onTick(group, $event.checked)">{{
+            group.name
+          }}</mat-checkbox>
+        }
+        @if (group.origin === 'ai') {
+          <span class="gm-badge" data-testid="group-ai-badge">{{ 'groups.badge.ai' | translate }}</span>
+        }
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="gm-type">
+          <mat-label>{{ 'groups.repositoryType' | translate }}</mat-label>
+          <mat-select
+            data-testid="group-type"
+            [value]="group.repositoryType ?? ''"
+            (selectionChange)="setType(group, $event.value)"
+          >
+            <mat-option value="">{{ 'groups.repositoryType.none' | translate }}</mat-option>
+            @for (type of types(); track type.qname) {
+              <mat-option [value]="type.qname">{{ type.title }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+        <button
+          mat-icon-button
+          type="button"
+          data-testid="group-rename"
+          [attr.aria-label]="('groups.rename' | translate) + ' ' + group.name"
+          (click)="startRename(group)"
+        >
+          <mat-icon>edit</mat-icon>
+        </button>
+        @if (canDelete(group)) {
+          <button
+            mat-icon-button
+            type="button"
+            data-testid="group-delete"
+            [attr.aria-label]="('groups.delete' | translate) + ' ' + group.name"
+            (click)="remove(group)"
+          >
+            <mat-icon>delete</mat-icon>
+          </button>
+        }
+        @if (group.reason) {
+          <p class="gm-group-reason">{{ group.reason }}</p>
+        }
+        @if (untickBlocked() === key(group)) {
+          <p class="gm-group-reason" role="status" data-testid="group-untick-hint">
+            {{ 'groups.untickHint' | translate }}
+          </p>
+        }
+      </li>
+    }
+  </ul>
+  @if (leftOut() > 0) {
+    <p class="gm-groups-note" data-testid="groups-left-out">{{ 'groups.leftOut' | translate: { count: leftOut() } }}</p>
+  }
+
+  <mat-form-field appearance="outline" subscriptSizing="dynamic" class="gm-type-name">
+    <mat-label>{{ 'groups.typeName' | translate }}</mat-label>
+    <input
+      matInput
+      data-testid="group-type-name"
+      [value]="typed()"
+      (input)="typed.set($any($event.target).value)"
+      (keydown.enter)="addTyped()"
+      (blur)="addTyped()"
+    />
+    @if (typeError(); as error) {
+      <mat-hint class="gm-groups-error" role="alert">{{ error | translate }}</mat-hint>
+    }
+  </mat-form-field>
+</section>

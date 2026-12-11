@@ -1,0 +1,61 @@
+:host {
+  display: block;
+  margin: 16px 0;
+}
+
+.gm-groups-title {
+  margin: 0 0 4px;
+  font-size: 16px;
+}
+
+.gm-groups-intro,
+.gm-groups-note,
+.gm-group-reason {
+  max-width: 640px;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.gm-groups-error {
+  color: var(--mat-sys-error);
+}
+
+.gm-group-rows {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+}
+
+.gm-group-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+}
+
+.gm-group-row mat-checkbox {
+  min-width: 220px;
+}
+
+.gm-group-reason {
+  flex-basis: 100%;
+  margin: 0 0 4px 40px;
+  font-size: 12px;
+}
+
+.gm-badge {
+  padding: 2px 8px;
+  border-radius: 12px;
+  font-size: 12px;
+  background: var(--mat-sys-secondary-container);
+  color: var(--mat-sys-on-secondary-container);
+}
+
+.gm-type {
+  width: 200px;
+}
+
+.gm-type-name {
+  width: 320px;
+}

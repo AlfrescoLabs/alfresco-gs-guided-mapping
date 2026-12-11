@@ -58,10 +58,28 @@ export interface WorkingMapping extends Mapping {
   rev: number;
 }
 
+export type GroupOrigin = 'rules' | 'ai' | 'user';
+
+/**
+ * A set of schema sources that the user wants to map to one target content type (the group name). The
+ * sources are hints for the suggestions; only the mapping cards decide which items are mapped.
+ */
+export interface Group {
+  name: string;
+  origin: GroupOrigin;
+  ticked: boolean;
+  sources: Source[];
+  repositoryType?: string;
+  reason?: string;
+  /** True once a suggestion run ran for the group, or a mapping edit created or ticked it. */
+  suggestionsDone: boolean;
+}
+
 export interface WorkingState {
   formatVersion: 1;
   repository?: RepositoryInfo;
   mappings: WorkingMapping[];
+  groups?: Group[];
 }
 
 /** A store entry: the mapping plus browser-only fields that are never sent. */

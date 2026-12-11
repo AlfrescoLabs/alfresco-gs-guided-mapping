@@ -2,7 +2,8 @@ import { TestBed } from '@angular/core/testing';
 import { ApiService } from '../api/api.service';
 import { WorkingMapping } from '../model/mapping';
 import { MappingStore } from '../state/mapping-store';
-import { baseProviders, SEED_CONFIG, SEED_SCHEMA, useEnglish } from '../testing/test-setup';
+import { clone } from '../model/clone';
+import { baseProviders, SEED_CONFIG, SEED_GROUPS, SEED_SCHEMA, useEnglish } from '../testing/test-setup';
 import { MappingCardComponent } from './mapping-card.component';
 
 function mapping(id: string, path: string, target: string): WorkingMapping {
@@ -35,7 +36,7 @@ describe('MappingCardComponent', () => {
     useEnglish();
     store = TestBed.inject(MappingStore);
     store.config.set(SEED_CONFIG);
-    store.loadIdentity('id', [], SEED_SCHEMA, [], null);
+    store.loadIdentity('id', [], SEED_SCHEMA, [], null, clone(SEED_GROUPS));
     store.activeConnectionId.set('c-1');
     store.applySuggestions([
       mapping('new-1', '/Sites/legal/documentLibrary/Contracts', 'Contract'),
@@ -55,7 +56,7 @@ describe('MappingCardComponent', () => {
   it('shows the read mode without row 0', () => {
     const fixture = card(0);
     const text: string = fixture.nativeElement.textContent;
-    expect(text).toContain('Suggested because the location "legal / Contracts" matches the name of the type Contract.');
+    expect(text).toContain('Suggested from the location "legal / Contracts" for Contract.');
     expect(fixture.nativeElement.querySelector('[data-testid="source-label"]').textContent).toContain(
       'legal / Contracts',
     );
@@ -128,7 +129,7 @@ describe('MappingCardComponent', () => {
     expect(component.canFinish()).toBe(false);
     component.onKind('label');
     component.pickSource('tag:signed');
-    component.onTarget('Contract');
+    component.commitTarget('Contract');
     expect(component.canFinish()).toBe(true);
     component.done();
     expect(store.entries().length).toBe(3);
@@ -140,5 +141,20 @@ describe('MappingCardComponent', () => {
         source: { signal: 'label', type: 'tag', tag: 'signed' },
       }),
     );
+  });
+  it('the target field offers the ticked groups and refuses names without a letter or digit', () => {
+    const fixture = TestBed.createComponent(MappingCardComponent);
+    fixture.componentRef.setInput('draft', { index: 0, source: null, targetContentType: '', properties: [] });
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    expect(component.targetOptions()).toEqual(['HR document', 'Contract', 'Invoice']);
+    component.onTargetText('inv');
+    expect(component.targetOptions()).toEqual(['Invoice']);
+    component.commitTarget('!!!');
+    expect(component.targetError()).toBe('groups.nameInvalid');
+    expect(component.target()).toBe('');
+    component.commitTarget('  Memo  ');
+    expect(component.target()).toBe('Memo');
+    expect(component.targetError()).toBeNull();
   });
 });

@@ -24,6 +24,7 @@ import {
   sourceOptions,
   sourceValue,
 } from '../model/sources';
+import { cleanGroupName, listOrder, validGroupName } from '../model/group-names';
 import { MappingStore } from '../state/mapping-store';
 import { PropertyRowsComponent } from './property-rows.component';
 
@@ -78,6 +79,9 @@ export class MappingCardComponent implements OnInit {
   readonly typed = signal<string | null>(null);
   readonly propertyValue = signal('');
   readonly target = signal('');
+  /** The text in the target content type field; committed on an option pick or blur. */
+  readonly targetText = signal('');
+  readonly targetError = signal<string | null>(null);
   readonly rows = signal<PropertyRow[]>([]);
   readonly notFound = signal(false);
   /** Sources found by lookup outside the schema read, as options of their kind. */
@@ -86,8 +90,14 @@ export class MappingCardComponent implements OnInit {
   readonly isDraft = computed(() => this.draft() !== null);
   readonly mode = computed<'read' | 'edit'>(() => (this.isDraft() || this.editing() ? 'edit' : 'read'));
   readonly mapping = computed(() => this.entry()?.mapping ?? null);
-  readonly targets = computed(() => this.store.config()?.targets ?? []);
-  readonly targetType = computed(() => this.store.targetType(this.target()));
+  /** The ticked groups that match the typed text. */
+  readonly targetOptions = computed(() => {
+    const text = this.targetText().trim().toLowerCase();
+    const names = listOrder(this.store.groups())
+      .filter((group) => group.ticked)
+      .map((group) => group.name);
+    return text ? names.filter((name) => name.toLowerCase().includes(text)) : names;
+  });
 
   readonly options = computed(() => {
     const kind = this.kind();
@@ -206,7 +216,25 @@ export class MappingCardComponent implements OnInit {
     this.apply();
   }
 
-  onTarget(name: string): void {
+  onTargetText(text: string): void {
+    this.targetText.set(text);
+    this.targetError.set(null);
+  }
+
+  /** On an option pick or blur: a valid name becomes the target; the name rules apply in the store. */
+  commitTarget(text: string = this.targetText()): void {
+    const name = cleanGroupName(text);
+    this.targetText.set(name);
+    if (name === '') {
+      this.targetError.set(null);
+      this.target.set('');
+      return;
+    }
+    if (!validGroupName(name)) {
+      this.targetError.set('groups.nameInvalid');
+      return;
+    }
+    this.targetError.set(null);
     this.target.set(name);
     this.apply();
   }
@@ -285,6 +313,8 @@ export class MappingCardComponent implements OnInit {
     this.propertyValue.set(source?.type === 'property' ? source.value : '');
     this.typed.set(null);
     this.target.set(target);
+    this.targetText.set(target);
+    this.targetError.set(null);
     this.rows.set(rows);
     this.notFound.set(false);
     const entry = this.entry();

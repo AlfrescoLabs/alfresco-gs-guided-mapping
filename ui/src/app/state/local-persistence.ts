@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { RepositorySchema } from '../model/api';
-import { Entry, Source } from '../model/mapping';
+import { cleanGroupName, findGroup, validGroupName } from '../model/group-names';
+import { Entry, Group, Source } from '../model/mapping';
 
 export const VERSION = 'v1';
 const PREFIX = `gm:${VERSION}:`;
@@ -22,10 +23,13 @@ export interface SavedState {
   schema: RepositorySchema | null;
   previousSchemaSources: Source[];
   baselineSampleId: string | null;
+  /** Absent in states saved by version 0.1.1; see {@link migrateSaved}. */
+  groups?: Group[];
   lastUsed: number;
 }
 
-export type StorageWarning = 'storage.otherTab' | 'storage.evicted' | 'storage.unknownVersion' | 'storage.full';
+export type StorageWarning =
+  'storage.otherTab' | 'storage.evicted' | 'storage.unknownVersion' | 'storage.full' | 'storage.namesChanged';
 
 /** Browser local storage for descriptors and the state of each connection identity. */
 @Injectable({ providedIn: 'root' })
@@ -48,6 +52,11 @@ export class LocalPersistence {
 
   onWarning(listener: (warning: StorageWarning) => void): void {
     this.listeners.push(listener);
+  }
+
+  /** Shows a warning that comes from outside the storage, for example a migration that changed names. */
+  report(warning: StorageWarning): void {
+    this.warn(warning);
   }
 
   /** True when saved data of another tool version exists; that data is not loaded. */
@@ -149,4 +158,41 @@ export class LocalPersistence {
   private warn(warning: StorageWarning): void {
     this.listeners.forEach((listener) => listener(warning));
   }
+}
+
+/**
+ * The groups of a saved state. A state saved by version 0.1.1 has none: each target content type of its
+ * mappings becomes one ticked user group, marked as done, with the repository type of the old row 0 when
+ * that is a type of the schema. Names are trimmed and cut to 100 characters; a name that is still not
+ * valid becomes "Unnamed <n>". Mapping targets keep their spelling, so the export does not change.
+ */
+export function migrateSaved(saved: SavedState): { entries: Entry[]; groups: Group[]; changed: boolean } {
+  if (saved.groups) {
+    return { entries: saved.entries, groups: saved.groups, changed: false };
+  }
+  const types = new Set((saved.schema?.types ?? []).map((type) => type.qname));
+  const groups: Group[] = [];
+  let unnamed = 0;
+  let changed = false;
+  const entries = saved.entries.map((entry) => {
+    const original = entry.mapping.targetContentType;
+    let name = cleanGroupName(original);
+    if (!validGroupName(name)) {
+      unnamed += 1;
+      name = `Unnamed ${unnamed}`;
+    }
+    if (name !== original) {
+      changed = true;
+    }
+    if (!findGroup(groups, name)) {
+      const rowZero = entry.mapping.properties.find((row) => row.generated)?.sourceProperty;
+      const group: Group = { name, origin: 'user', ticked: true, sources: [], suggestionsDone: true };
+      if (rowZero && types.has(rowZero)) {
+        group.repositoryType = rowZero;
+      }
+      groups.push(group);
+    }
+    return name === original ? entry : { ...entry, mapping: { ...entry.mapping, targetContentType: name } };
+  });
+  return { entries, groups, changed };
 }

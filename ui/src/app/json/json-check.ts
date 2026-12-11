@@ -2,6 +2,7 @@ import Ajv2020, { ErrorObject } from 'ajv/dist/2020';
 import { findNodeAtLocation, Node, parseTree, ParseError, printParseErrorCode } from 'jsonc-parser';
 import mappingSchema from '../../assets/schema/mapping.schema.json';
 import workingSchema from '../../assets/schema/working-state.schema.json';
+import { validGroupName } from '../model/group-names';
 import { MappingFile } from '../model/mapping';
 
 export interface JsonProblem {
@@ -9,6 +10,8 @@ export interface JsonProblem {
   line: number;
   column: number;
   message: string;
+  /** A text key for a problem that the schema does not catch; the panel shows it instead of the message. */
+  textKey?: string;
 }
 
 export type JsonCheck = { ok: true; value: MappingFile } | { ok: false; problem: JsonProblem };
@@ -63,7 +66,14 @@ export function checkJson(text: string): JsonCheck {
     const where = error.instancePath === '' ? '' : `${error.instancePath}: `;
     return { ok: false, problem: { kind: 'schema', ...at, message: `${where}${error.message ?? 'invalid'}` } };
   }
-  return { ok: true, value: value as MappingFile };
+  const file = value as MappingFile;
+  const bad = file.mappings.findIndex((mapping) => !validGroupName(mapping.targetContentType));
+  if (bad >= 0) {
+    const node = findNodeAtLocation(tree, ['mappings', bad, 'targetContentType']) ?? tree;
+    const at = position(text, node.offset);
+    return { ok: false, problem: { kind: 'schema', ...at, message: '', textKey: 'json.nameInvalid' } };
+  }
+  return { ok: true, value: file };
 }
 
 function nodeValue(node: Node): unknown {

@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
+import { clone } from '../model/clone';
 import { WorkingMapping } from '../model/mapping';
 import { MappingStore } from '../state/mapping-store';
-import { baseProviders, SEED_CONFIG, SEED_SCHEMA, useEnglish } from '../testing/test-setup';
+import { baseProviders, SEED_CONFIG, SEED_GROUPS, SEED_SCHEMA, useEnglish } from '../testing/test-setup';
 import { checkJson, position } from './json-check';
 import { JsonPanelComponent } from './json-panel.component';
 
@@ -32,7 +33,7 @@ describe('json panel', () => {
     useEnglish();
     store = TestBed.inject(MappingStore);
     store.config.set(SEED_CONFIG);
-    store.loadIdentity('id', [], SEED_SCHEMA, [], null);
+    store.loadIdentity('id', [], SEED_SCHEMA, [], null, clone(SEED_GROUPS));
     store.applySuggestions([MAPPING]);
   });
 
@@ -83,6 +84,43 @@ describe('json panel', () => {
     fixture.componentInstance.onInput(JSON.stringify(file, null, 2));
     expect(store.entries()[0].mapping.properties[1].targetProperty).toBe('created');
     expect(store.entries()[0].mapping.status).toBe('suggested');
+  });
+
+  it('typing a new target makes one group only, when the panel loses focus', () => {
+    const fixture = render();
+    const component = fixture.componentInstance;
+    component.onFocus();
+    for (const name of ['H', 'HR d', 'HR do', 'HR doc']) {
+      const file = structuredCloneish(store.mappingFile());
+      file.mappings[0].targetContentType = name;
+      component.onInput(JSON.stringify(file, null, 2));
+    }
+    expect(
+      store
+        .groups()
+        .filter((group) => group.name.startsWith('H'))
+        .map((group) => group.name),
+    ).toEqual(['HR document']);
+    component.onBlur();
+    expect(
+      store
+        .groups()
+        .filter((group) => group.name.startsWith('H'))
+        .map((group) => group.name),
+    ).toEqual(['HR document', 'HR doc']);
+    expect(store.groups().find((group) => group.name === 'HR doc')?.ticked).toBe(true);
+  });
+
+  it('a target name without a letter or digit is a problem', () => {
+    const fixture = render();
+    const file = structuredCloneish(store.mappingFile());
+    file.mappings[0].targetContentType = '!!!';
+    fixture.componentInstance.onInput(JSON.stringify(file, null, 2));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[data-testid="json-problem"]').textContent).toContain(
+      'the target content type name is not valid',
+    );
+    expect(store.entries()[0].mapping.targetContentType).toBe('Contract');
   });
 
   it('keeps the generated row 0 and says so', () => {

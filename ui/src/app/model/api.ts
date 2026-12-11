@@ -1,18 +1,5 @@
 /** REST bodies of the service. */
-import { DataType, FlagSubject, PropertyRow, Source, WorkingMapping, WorkingState } from './mapping';
-
-export interface TargetProperty {
-  name: string;
-  title: string;
-  dataType: DataType;
-}
-
-export interface TargetType {
-  name: string;
-  properties: TargetProperty[];
-  repositoryTypes: string[];
-  synonyms: string[];
-}
+import { DataType, FlagSubject, Group, PropertyRow, Source, WorkingMapping, WorkingState } from './mapping';
 
 export interface NamingRow {
   signal: string;
@@ -37,7 +24,6 @@ export interface AiStatus {
 }
 
 export interface ConfigResponse {
-  targets: TargetType[];
   namingTable: NamingRow[];
   connectors: { id: string; namingColumn: string }[];
   ai: AiStatus;
@@ -138,7 +124,7 @@ export interface CheckRequest {
 }
 
 export interface FlagTarget {
-  kind: 'source' | 'property' | 'target' | 'id';
+  kind: 'source' | 'property' | 'id';
   value: string;
 }
 
@@ -194,8 +180,30 @@ export interface SampleResponse {
   method: 'dbid' | 'offset';
 }
 
+export interface SuggestionsRequest {
+  /** The groups of one suggestion run, in list order. */
+  set: Group[];
+}
+
 export interface SuggestionsResponse {
   mappings: WorkingMapping[];
+}
+
+export interface GroupsResponse {
+  groups: Group[];
+}
+
+export interface AiGroupsRequest {
+  connectionId: string;
+  groups: Group[];
+}
+
+export interface AiGroupsResponse {
+  available: boolean;
+  reason?: AiReason;
+  groups: Group[];
+  dropped: { name: string; textKey: string }[];
+  trimmed: boolean;
 }
 
 export interface ApiErrorBody {
@@ -236,6 +244,10 @@ export interface AiRequest {
   flags: { mappingId: string; code: string; textKey: string; params: Record<string, string>; text: string }[];
   message?: string;
   history?: AiTurn[];
+  /** Suggest only: the names of the groups of the request. */
+  set?: string[];
+  /** Suggest only: the ids of the rule cards of the run. */
+  runMappingIds?: string[];
 }
 
 export interface AiResponse {

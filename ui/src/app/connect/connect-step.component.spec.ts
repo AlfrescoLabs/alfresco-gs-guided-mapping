@@ -3,7 +3,7 @@ import { MatSelect } from '@angular/material/select';
 import { By } from '@angular/platform-browser';
 import { ConnectionResponse } from '../model/api';
 import { MappingStore } from '../state/mapping-store';
-import { baseProviders, CONFIG, EMPTY_SCHEMA, useEnglish } from '../testing/test-setup';
+import { baseProviders, CONFIG, EMPTY_SCHEMA, SEED_SCHEMA, useEnglish } from '../testing/test-setup';
 import { ConnectStepComponent } from './connect-step.component';
 
 const CONNECTION: ConnectionResponse = {
@@ -63,6 +63,20 @@ describe('ConnectStepComponent', () => {
       'Only the first 2000 folders were read. Level 2 is incomplete.',
     );
     expect(fixture.nativeElement.querySelector('[data-testid="tile-types"]').textContent).not.toContain('+');
+  });
+
+  it('"Review suggested mappings" needs a ticked group', () => {
+    store.loadIdentity(CONNECTION.identity, [], SEED_SCHEMA, [], null, [
+      { name: 'Contract', origin: 'rules', ticked: false, sources: [], suggestionsDone: false },
+    ]);
+    const fixture = TestBed.createComponent(ConnectStepComponent);
+    fixture.detectChanges();
+    const button: HTMLButtonElement = fixture.nativeElement.querySelector('[data-testid="review-suggested"]');
+    expect(button.disabled).toBe(true);
+    store.tick('Contract');
+    fixture.detectChanges();
+    expect(button.disabled).toBe(false);
+    expect(fixture.nativeElement.querySelector('[data-testid="group-list"]')).not.toBeNull();
   });
 
   it('highlights the column of the connector in the naming table', () => {

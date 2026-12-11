@@ -142,11 +142,24 @@
       <div class="gm-box gm-to">
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>{{ 'review.contentType' | translate }}</mat-label>
-          <mat-select data-testid="target" required [value]="target()" (selectionChange)="onTarget($event.value)">
-            @for (item of targets(); track item.name) {
-              <mat-option [value]="item.name">{{ item.name }}</mat-option>
+          <input
+            matInput
+            data-testid="target"
+            required
+            [value]="targetText()"
+            [matAutocomplete]="targetAuto"
+            (input)="onTargetText($any($event.target).value)"
+            (blur)="commitTarget()"
+            (keydown.enter)="commitTarget()"
+          />
+          <mat-autocomplete #targetAuto="matAutocomplete" (optionSelected)="commitTarget($event.option.value)">
+            @for (name of targetOptions(); track name) {
+              <mat-option [value]="name">{{ name }}</mat-option>
             }
-          </mat-select>
+          </mat-autocomplete>
+          @if (targetError(); as key) {
+            <mat-hint class="gm-target-error" role="alert" data-testid="target-error">{{ key | translate }}</mat-hint>
+          }
         </mat-form-field>
       </div>
     </div>
@@ -154,7 +167,7 @@
       <strong>{{ 'review.properties' | translate }}</strong>
       <span class="gm-help">{{ 'review.propertiesHelpEdit' | translate }}</span>
     </p>
-    <gm-property-rows [rows]="rows()" [target]="targetType()" (rowsChange)="onRows($event)" />
+    <gm-property-rows [rows]="rows()" (rowsChange)="onRows($event)" />
     <div class="gm-done">
       <button mat-stroked-button type="button" data-testid="done" [disabled]="!canFinish()" (click)="done()">
         {{ 'review.done' | translate }}

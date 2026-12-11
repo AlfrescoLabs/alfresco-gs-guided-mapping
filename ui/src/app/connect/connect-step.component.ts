@@ -16,6 +16,7 @@ import { ConnectionFlow } from '../state/connection-flow';
 import { ConnectionDescriptor } from '../state/local-persistence';
 import { MappingStore } from '../state/mapping-store';
 import { AddRepositoryDialogComponent } from './add-repository-dialog.component';
+import { GroupListComponent } from './group-list.component';
 import { ReauthDialogComponent } from './reauth-dialog.component';
 
 export const ADD_OPTION = '__add__';
@@ -27,11 +28,12 @@ export interface Tile {
   capped: boolean;
 }
 
-/** Step 1: pick or add a repository, read its schema and show the four counts. */
+/** Step 1: pick or add a repository, read its schema, show the four counts and choose what to map. */
 @Component({
   selector: 'gm-connect-step',
   imports: [
     FormsModule,
+    GroupListComponent,
     MatButtonModule,
     MatCardModule,
     MatExpansionModule,
@@ -85,6 +87,8 @@ export class ConnectStepComponent {
     ];
   });
   readonly caps = computed(() => this.store.schema()?.caps ?? []);
+  /** "Review suggested mappings" needs at least one ticked group. */
+  readonly canReview = computed(() => this.store.groups().some((group) => group.ticked));
 
   constructor() {
     this.refreshReauth();

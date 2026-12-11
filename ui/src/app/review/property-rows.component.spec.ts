@@ -13,7 +13,6 @@ describe('PropertyRowsComponent', () => {
     store.loadIdentity('id', [], SEED_SCHEMA, [], null);
     const fixture = TestBed.createComponent(PropertyRowsComponent);
     fixture.componentRef.setInput('rows', rows);
-    fixture.componentRef.setInput('target', SEED_CONFIG.targets[0]);
     const emitted: PropertyRow[][] = [];
     fixture.componentInstance.rowsChange.subscribe((value) => emitted.push(value));
     fixture.detectChanges();

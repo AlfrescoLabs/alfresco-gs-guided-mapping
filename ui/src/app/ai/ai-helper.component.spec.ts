@@ -133,4 +133,20 @@ describe('AI helper', () => {
     expect(api.aiChat).toHaveBeenCalledWith(expect.objectContaining({ message: 'Explain the flags.' }));
     chips[0].click();
   });
+
+  it('disables "Suggest more mappings" with a hint when no ticked group is without a mapping', () => {
+    const fixture = TestBed.createComponent(AiHelperComponent);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[data-testid="ai-chip-hint"]').textContent).toContain(
+      'Every ticked group already has a mapping.',
+    );
+    store.loadIdentity('id', [], SEED_SCHEMA, [], null, [
+      { name: 'Contract', origin: 'rules', ticked: true, sources: [], suggestionsDone: true },
+    ]);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[data-testid="ai-chip-hint"]')).toBeNull();
+    api.aiSuggest.mockClear();
+    (fixture.nativeElement.querySelector('[data-testid="ai-chip"]') as HTMLElement).click();
+    expect(api.aiSuggest).toHaveBeenCalledWith(expect.objectContaining({ set: ['Contract'], runMappingIds: [] }));
+  });
 });

@@ -1,7 +1,8 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
-import { hasMappingGuard, hasSchemaGuard } from '../state/guards';
+import { Group } from '../model/mapping';
+import { hasMappingGuard, reviewGuard } from '../state/guards';
 import { MappingStore } from '../state/mapping-store';
 import { baseProviders, CONFIG, EMPTY_SCHEMA, useEnglish } from '../testing/test-setup';
 import { ShellComponent, stepOf } from './shell.component';
@@ -11,10 +12,12 @@ class BlankComponent {}
 
 const ROUTES = [
   { path: 'connect', component: BlankComponent },
-  { path: 'review', component: BlankComponent, canActivate: [hasSchemaGuard] },
+  { path: 'review', component: BlankComponent, canActivate: [reviewGuard] },
   { path: 'export', component: BlankComponent, canActivate: [hasMappingGuard] },
   { path: '', pathMatch: 'full' as const, redirectTo: 'connect' },
 ];
+
+const TICKED: Group[] = [{ name: 'Contract', origin: 'rules', ticked: true, sources: [], suggestionsDone: false }];
 
 describe('ShellComponent', () => {
   beforeEach(() => {
@@ -32,7 +35,7 @@ describe('ShellComponent', () => {
 
   it('selects the step of the route', async () => {
     const store = TestBed.inject(MappingStore);
-    store.loadIdentity('id', [], EMPTY_SCHEMA, [], null);
+    store.loadIdentity('id', [], EMPTY_SCHEMA, [], null, TICKED);
     const fixture = TestBed.createComponent(ShellComponent);
     await TestBed.inject(Router).navigateByUrl('/review');
     fixture.detectChanges();
@@ -40,9 +43,17 @@ describe('ShellComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Check the mappings');
   });
 
-  it('does not reach step 3 without mappings', async () => {
+  it('does not reach step 2 without a ticked group or a mapping', async () => {
     const store = TestBed.inject(MappingStore);
     store.loadIdentity('id', [], EMPTY_SCHEMA, [], null);
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/review');
+    expect(router.url).toBe('/connect');
+  });
+
+  it('does not reach step 3 without mappings', async () => {
+    const store = TestBed.inject(MappingStore);
+    store.loadIdentity('id', [], EMPTY_SCHEMA, [], null, TICKED);
     const router = TestBed.inject(Router);
     await router.navigateByUrl('/export');
     expect(router.url).toBe('/review');

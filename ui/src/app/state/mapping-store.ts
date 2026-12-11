@@ -1,18 +1,20 @@
 import { computed, Injectable, signal } from '@angular/core';
-import {
-  CheckResponse,
-  ConfigResponse,
-  ConnectionResponse,
-  Flag,
-  Operation,
-  RepositorySchema,
-  TargetType,
-} from '../model/api';
+import { CheckResponse, ConfigResponse, ConnectionResponse, Flag, Operation, RepositorySchema } from '../model/api';
 import { clone } from '../model/clone';
 import { contentTypeRow } from '../model/content-type-row';
 import {
+  cleanGroupName,
+  findGroup,
+  groupKey,
+  mergeAiGroups,
+  mergeRuleGroups,
+  sameGroup,
+  validGroupName,
+} from '../model/group-names';
+import {
   AcceptedFlag,
   Entry,
+  Group,
   Mapping,
   MappingFile,
   PropertyRow,
@@ -22,10 +24,16 @@ import {
   WorkingMapping,
   WorkingState,
 } from '../model/mapping';
-import { UndoHistory } from './undo-history';
+import { Snapshot, UndoHistory } from './undo-history';
 
 /** Where a change comes from: the user (cards, JSON panel) or the AI helper. */
 export type ChangeBy = 'user' | 'ai';
+
+/** How AI operations are applied: suggest keeps only adds for the groups of its set; chat may change anything. */
+export type AiMode = { kind: 'suggest'; set: string[] } | { kind: 'chat' };
+
+/** The result of a group action of the user. */
+export type GroupResult = 'ok' | 'invalid' | 'taken' | 'blocked';
 
 let keyCounter = 0;
 function newLocalKey(): string {
@@ -43,13 +51,14 @@ export class MappingStore {
   readonly schema = signal<RepositorySchema | null>(null);
   readonly previousSchemaSources = signal<Source[]>([]);
   readonly entries = signal<Entry[]>([]);
+  readonly groups = signal<Group[]>([]);
   readonly revision = signal(0);
   readonly baselineSampleId = signal<string | null>(null);
   readonly checkResult = signal<CheckResponse | null>(null);
-  /** True once step 2 asked for rule suggestions for the current identity and schema. */
-  readonly suggestionsRequested = signal(false);
 
   private history = new UndoHistory();
+  private stepCounter = 0;
+  private readonly undone = new Set<number>();
   readonly canUndo = signal(false);
   readonly canRedo = signal(false);
 
@@ -65,7 +74,11 @@ export class MappingStore {
 
   /** The state sent to the server (browser-only fields stripped). */
   workingState(): WorkingState {
-    return { formatVersion: 1, mappings: this.entries().map((entry) => clone(entry.mapping)) };
+    return {
+      formatVersion: 1,
+      mappings: this.entries().map((entry) => clone(entry.mapping)),
+      groups: clone(this.groups()),
+    };
   }
 
   /** Sources of earlier schema reads, sent with every check (for flag F4). */
@@ -83,7 +96,6 @@ export class MappingStore {
       this.previousSchemaSources.set([...this.previousSchemaSources(), ...added]);
     }
     this.schema.set(schema);
-    this.suggestionsRequested.set(false);
   }
 
   /** Switches to another identity: clears the undo history and loads the given saved state. */
@@ -93,36 +105,178 @@ export class MappingStore {
     schema: RepositorySchema | null,
     previous: Source[],
     baseline: string | null,
+    groups: Group[] = [],
   ): void {
     this.identity.set(identity);
     this.entries.set(entries);
+    this.groups.set(groups);
     this.schema.set(schema);
     this.previousSchemaSources.set(previous);
     this.baselineSampleId.set(baseline);
     this.checkResult.set(null);
-    this.suggestionsRequested.set(false);
     this.history.clear();
+    this.undone.clear();
     this.refreshHistory();
     this.bump();
   }
 
-  // Mapping changes
+  // Groups proposed by the rules and the AI: not undo steps, applied to every snapshot too.
 
-  /** Applies server suggestions: temporary ids {@code new-<n>} become {@code m-<n>}. */
-  applySuggestions(mappings: WorkingMapping[]): void {
+  /** The rule groups of a schema read: unticked rule and AI groups are replaced. */
+  setRuleGroups(rules: Group[]): void {
+    this.patchGroups((groups) => mergeRuleGroups(groups, rules));
+  }
+
+  /** New AI groups; a group with an existing name only adds its sources. */
+  addAiGroups(groups: Group[]): void {
+    this.patchGroups((current) => mergeAiGroups(current, groups));
+  }
+
+  // Group actions of the user: undo steps.
+
+  tick(name: string): void {
+    this.change(() => this.setGroup(name, (group) => ({ ...group, ticked: true })));
+  }
+
+  /** A group with mappings cannot be unticked. Unticking clears the "done" mark. */
+  untick(name: string): GroupResult {
+    if (this.mappingsOf(name).length > 0) {
+      return 'blocked';
+    }
+    this.change(() => this.setGroup(name, (group) => ({ ...group, ticked: false, suggestionsDone: false })));
+    return 'ok';
+  }
+
+  /** A typed name: an existing group (shown or not) is ticked; else a new ticked user group is added. */
+  typeGroup(text: string): GroupResult {
+    const name = cleanGroupName(text);
+    if (!validGroupName(name)) {
+      return 'invalid';
+    }
+    const existing = findGroup(this.groups(), name);
+    if (existing) {
+      if (!existing.ticked) {
+        this.tick(existing.name);
+      }
+      return 'ok';
+    }
+    this.change(() =>
+      this.groups.set([...this.groups(), { name, origin: 'user', ticked: true, sources: [], suggestionsDone: false }]),
+    );
+    return 'ok';
+  }
+
+  /** Renames a group and the target content type of its mappings; their status stays. */
+  rename(oldName: string, text: string): GroupResult {
+    const name = cleanGroupName(text);
+    if (!validGroupName(name)) {
+      return 'invalid';
+    }
+    const other = findGroup(this.groups(), name);
+    if (other && !sameGroup(other.name, oldName)) {
+      return 'taken';
+    }
+    const key = groupKey(oldName);
     this.change(() => {
-      const added = mappings.map((mapping) => this.newEntry({ ...mapping, id: this.nextId(), rev: 0 }));
-      this.entries.set([...this.entries(), ...added]);
+      this.groups.set(
+        this.groups().map((group) => (groupKey(group.name) === key ? { ...group, name, origin: 'user' } : group)),
+      );
+      this.entries.set(
+        this.entries().map((entry) =>
+          groupKey(entry.mapping.targetContentType) === key
+            ? this.bumpEntry(entry, this.withTarget(entry.mapping, name))
+            : entry,
+        ),
+      );
+    });
+    return 'ok';
+  }
+
+  /** Only an unticked user group without mappings can be deleted. */
+  deleteGroup(name: string): GroupResult {
+    const group = findGroup(this.groups(), name);
+    if (!group || group.ticked || group.origin !== 'user' || this.mappingsOf(name).length > 0) {
+      return 'blocked';
+    }
+    this.change(() => this.groups.set(this.groups().filter((item) => item !== group)));
+    return 'ok';
+  }
+
+  /** Sets or clears the repository type; the mappings of the group get a new row 0 and keep their status. */
+  setRepositoryType(name: string, repositoryType: string | undefined): void {
+    const key = groupKey(name);
+    this.change(() => {
+      this.setGroup(name, (group) => {
+        const next = { ...group };
+        if (repositoryType) {
+          next.repositoryType = repositoryType;
+        } else {
+          delete next.repositoryType;
+        }
+        return next;
+      });
+      this.entries.set(
+        this.entries().map((entry) =>
+          groupKey(entry.mapping.targetContentType) === key
+            ? this.bumpEntry(entry, { properties: this.withRowZero(entry.mapping, userRows(entry.mapping)) })
+            : entry,
+        ),
+      );
     });
   }
 
-  /** Adds a finished draft as an accepted mapping made by the user. */
+  /** The mappings whose target content type is the group. */
+  mappingsOf(name: string): Entry[] {
+    const key = groupKey(name);
+    return this.entries().filter((entry) => groupKey(entry.mapping.targetContentType) === key);
+  }
+
+  /** Applies the name rules to every mapping (the JSON panel lost focus with valid JSON). */
+  commitNames(): void {
+    const before = JSON.stringify(this.workingState());
+    const next = applyNameRules(this.entries(), this.groups());
+    if (
+      JSON.stringify({ formatVersion: 1, mappings: next.entries.map((e) => e.mapping), groups: next.groups }) === before
+    ) {
+      return;
+    }
+    this.change(() => {
+      this.groups.set(next.groups);
+      this.entries.set(next.entries.map((entry) => this.refreshRowZero(entry)));
+    }, 'json');
+  }
+
+  // Mapping changes
+
+  /**
+   * Applies the rule suggestions of one run and marks the groups of the set as done, in one undo step.
+   * Temporary ids {@code new-<n>} become {@code m-<n>}; the token identifies the step.
+   */
+  applySuggestions(mappings: WorkingMapping[], set: string[] = []): { token: number; ids: string[] } {
+    const ids: string[] = [];
+    const token = this.change(() => {
+      const list = [...this.entries()];
+      for (const mapping of mappings) {
+        const id = this.nextIdIn(list);
+        ids.push(id);
+        list.push(this.newEntry({ ...mapping, id, rev: 0 }));
+      }
+      this.entries.set(list);
+      const keys = new Set(set.map(groupKey));
+      this.groups.set(
+        this.groups().map((group) => (keys.has(groupKey(group.name)) ? { ...group, suggestionsDone: true } : group)),
+      );
+    });
+    return { token, ids };
+  }
+
+  /** Adds a finished draft as an accepted mapping made by the user; the name rules apply. */
   addMapping(draft: Omit<Mapping, 'id' | 'acceptedFlags'>, index?: number): void {
     this.change(() => {
       const mapping: WorkingMapping = {
         ...draft,
         id: this.nextId(),
-        properties: this.withRowZero(draft.targetContentType, userRows(draft as Mapping)),
+        properties: userRows(draft as Mapping),
         acceptedFlags: [],
         status: 'accepted',
         reasonKey: 'reason.manual',
@@ -132,11 +286,14 @@ export class MappingStore {
       };
       const list = [...this.entries()];
       list.splice(index ?? list.length, 0, this.newEntry(mapping));
-      this.entries.set(list);
+      this.commitList(list);
     });
   }
 
-  /** Changes a mapping. A user change of source or target sets "Edited by you"; an AI change makes it a suggestion again. */
+  /**
+   * Changes a mapping. A user change of source or target sets "Edited by you" and applies the name rules;
+   * an AI change makes it a suggestion again.
+   */
   updateMapping(
     localKey: string,
     patch: Partial<Pick<Mapping, 'source' | 'targetContentType' | 'properties'>>,
@@ -146,13 +303,13 @@ export class MappingStore {
     if (current && by === 'user' && unchanged(current, patch)) {
       return;
     }
-    this.change(() =>
+    this.change(() => {
       this.edit(localKey, (mapping) => {
         const next: WorkingMapping = { ...mapping, ...patch };
         const sourceOrTarget =
           (patch.source && JSON.stringify(patch.source) !== JSON.stringify(mapping.source)) ||
           (patch.targetContentType && patch.targetContentType !== mapping.targetContentType);
-        next.properties = this.withRowZero(next.targetContentType, userRows(next));
+        next.properties = userRows(next);
         if (by === 'ai') {
           next.status = 'suggested';
           next.editedBy = 'ai';
@@ -163,8 +320,13 @@ export class MappingStore {
           next.editedBy = 'user';
         }
         return next;
-      }),
-    );
+      });
+      if (by === 'user' && patch.targetContentType !== undefined) {
+        this.commitList(this.entries());
+      } else {
+        this.entries.set(this.entries().map((entry) => this.refreshRowZero(entry)));
+      }
+    });
   }
 
   deleteMapping(localKey: string): void {
@@ -307,7 +469,7 @@ export class MappingStore {
   /**
    * Applies a valid JSON panel text. Entries match by position when the count is unchanged, else by
    * id; matched entries keep status and reason, a changed source or target sets "Edited by you",
-   * and a changed id drops accepted flags.
+   * and a changed id drops accepted flags. The name rules wait until the panel loses focus.
    */
   setFromJson(file: MappingFile): void {
     this.change(() => {
@@ -321,7 +483,7 @@ export class MappingStore {
         } else {
           match = old.findIndex((entry, j) => !used.has(j) && entry.mapping.id === mapping.id);
         }
-        const properties = this.withRowZero(mapping.targetContentType, userRows(mapping));
+        const properties = this.withRowZero(mapping, userRows(mapping));
         if (match < 0) {
           return this.newEntry({
             ...mapping,
@@ -364,26 +526,41 @@ export class MappingStore {
   }
 
   /**
-   * Applies AI operations in list order as one undo step. An operation on a mapping that
-   * changed after the request (other rev, or created since) is dropped, and so is one on an id that no
-   * longer exists. Added and updated mappings become "Suggested" with the AI marker; a move keeps the status.
+   * Applies AI operations in list order as one undo step. An operation on a mapping that changed after the
+   * request (other rev, or created since) is dropped, and so is one on an id that no longer exists. Added
+   * and updated mappings become "Suggested" with the AI marker; a move keeps the status. In suggest mode, an
+   * add for a group that is no longer ticked or not in the set is dropped, and no group is created; in chat
+   * mode, the name rules apply to the new targets.
    */
-  applyAiOperations(operations: Operation[], requestRevs: Record<string, number>): AiApplyResult {
-    const result: AiApplyResult = { applied: 0, dropped: [], deleted: [] };
+  applyAiOperations(
+    operations: Operation[],
+    requestRevs: Record<string, number>,
+    mode: AiMode = { kind: 'chat' },
+  ): AiApplyResult {
+    const result: AiApplyResult = { applied: 0, dropped: [], deleted: [], droppedGroups: [] };
     if (operations.length === 0) {
       return result;
     }
+    const setKeys = mode.kind === 'suggest' ? new Set(mode.set.map(groupKey)) : null;
     this.change(() => {
       let list = [...this.entries()];
       const find = (id: string) => list.findIndex((entry) => entry.mapping.id === id);
       const fresh = (entry: Entry) => requestRevs[entry.localKey] === entry.mapping.rev;
       for (const operation of operations) {
         if (operation.op === 'add') {
+          const target = operation.mapping.targetContentType;
+          if (setKeys) {
+            const group = findGroup(this.groups(), target);
+            if (!group || !group.ticked || !setKeys.has(groupKey(target))) {
+              result.droppedGroups.push(target);
+              continue;
+            }
+          }
           const mapping: WorkingMapping = {
             id: this.nextIdIn(list),
-            targetContentType: operation.mapping.targetContentType,
+            targetContentType: target,
             source: operation.mapping.source,
-            properties: this.withRowZero(operation.mapping.targetContentType, operation.mapping.properties),
+            properties: operation.mapping.properties,
             acceptedFlags: [],
             status: 'suggested',
             reasonKey: 'reason.ai',
@@ -413,7 +590,7 @@ export class MappingStore {
             ...before,
             targetContentType: operation.mapping.targetContentType,
             source: operation.mapping.source,
-            properties: this.withRowZero(operation.mapping.targetContentType, operation.mapping.properties),
+            properties: operation.mapping.properties,
             status: 'suggested',
             reasonKey: 'reason.ai',
             reasonParams: {},
@@ -424,7 +601,11 @@ export class MappingStore {
         }
         result.applied++;
       }
-      this.entries.set(list);
+      if (mode.kind === 'chat') {
+        this.commitList(list);
+      } else {
+        this.entries.set(list.map((entry) => this.refreshRowZero(entry)));
+      }
     });
     return result;
   }
@@ -442,39 +623,74 @@ export class MappingStore {
   // Undo
 
   undo(): void {
-    const previous = this.history.undo(this.entries());
-    if (previous) {
-      this.restore(previous);
+    const step = this.history.undo(this.snapshot());
+    if (step) {
+      this.undone.add(step.token);
+      this.restore(step.state);
     }
   }
 
   redo(): void {
-    const next = this.history.redo(this.entries());
-    if (next) {
-      this.restore(next);
+    const step = this.history.redo(this.snapshot());
+    if (step) {
+      this.restore(step.state);
     }
+  }
+
+  /** True once the step with this token was undone, also after a redo. */
+  wasUndone(token: number): boolean {
+    return this.undone.has(token);
   }
 
   // Helpers
 
-  /** Row 0 for a target, from the configured targets and the schema types. */
-  withRowZero(target: string, rows: PropertyRow[]): PropertyRow[] {
-    const config = this.targetType(target);
-    if (!config) {
-      return rows;
-    }
-    const types = (this.schema()?.types ?? []).map((type) => type.qname);
-    return [contentTypeRow(config, types), ...rows];
+  /** Row 0 and the user rows of a mapping: row 0 comes from the repository type of the mapping. */
+  withRowZero(mapping: Pick<Mapping, 'targetContentType' | 'source'>, rows: PropertyRow[]): PropertyRow[] {
+    return [contentTypeRow(mapping.targetContentType, mapping.source, this.groups()), ...rows];
   }
 
-  targetType(name: string): TargetType | undefined {
-    return this.config()?.targets.find((target) => target.name === name);
+  private refreshRowZero(entry: Entry): Entry {
+    const properties = this.withRowZero(entry.mapping, userRows(entry.mapping));
+    return JSON.stringify(properties) === JSON.stringify(entry.mapping.properties)
+      ? entry
+      : { ...entry, mapping: { ...entry.mapping, properties } };
   }
 
-  private restore(entries: Entry[]): void {
+  /** Sets the list with the name rules applied: group spelling, ticked and done groups, row 0. */
+  private commitList(list: Entry[]): void {
+    const next = applyNameRules(list, this.groups());
+    this.groups.set(next.groups);
+    this.entries.set(next.entries.map((entry) => this.refreshRowZero(entry)));
+  }
+
+  private withTarget(mapping: WorkingMapping, name: string): Partial<WorkingMapping> {
+    const next = { ...mapping, targetContentType: name };
+    return { targetContentType: name, properties: this.withRowZero(next, userRows(next)) };
+  }
+
+  private setGroup(name: string, change: (group: Group) => Group): void {
+    const key = groupKey(name);
+    this.groups.set(this.groups().map((group) => (groupKey(group.name) === key ? change(group) : group)));
+  }
+
+  private patchGroups(change: (groups: Group[]) => Group[]): void {
+    this.groups.set(change(this.groups()));
+    this.history.patch((snapshot) => {
+      snapshot.groups = change(snapshot.groups);
+    });
+    this.entries.set(this.entries().map((entry) => this.refreshRowZero(entry)));
+    this.bump();
+  }
+
+  private snapshot(): Snapshot {
+    return { entries: this.entries(), groups: this.groups() };
+  }
+
+  private restore(state: Snapshot): void {
     const current = new Map(this.entries().map((entry) => [entry.localKey, entry.mapping.rev]));
+    this.groups.set(state.groups);
     this.entries.set(
-      entries.map((entry) => ({
+      state.entries.map((entry) => ({
         ...entry,
         mapping: { ...entry.mapping, rev: Math.max(entry.mapping.rev, current.get(entry.localKey) ?? 0) + 1 },
       })),
@@ -483,11 +699,14 @@ export class MappingStore {
     this.bump();
   }
 
-  private change(apply: () => void, group?: string): void {
-    this.history.push(this.entries(), group);
+  /** Records the state before a change, applies it, and returns the token of the undo step. */
+  private change(apply: () => void, group?: string): number {
+    this.stepCounter += 1;
+    const token = this.history.push(this.snapshot(), this.stepCounter, group);
     apply();
     this.refreshHistory();
     this.bump();
+    return token;
   }
 
   private edit(localKey: string, update: (mapping: WorkingMapping) => WorkingMapping): void {
@@ -510,7 +729,6 @@ export class MappingStore {
     return { localKey: newLocalKey(), mapping, outsideSchema: [] };
   }
 
-  /** {@code m-<n>} with n = highest number in use + 1. */
   /** {@code m-<n>} with n = highest number in the given list + 1. */
   private nextIdIn(list: Entry[]): string {
     const numbers = list
@@ -544,6 +762,34 @@ export class MappingStore {
   }
 }
 
+/**
+ * The name rules for mapping targets: a name that matches a group (shown or hidden) uses that group, with
+ * its spelling; a group that a mapping now uses is ticked and marked as done; a valid name with no group
+ * creates a ticked user group, marked as done. Names that are not valid are left for the user to fix.
+ */
+export function applyNameRules(entries: Entry[], groups: Group[]): { entries: Entry[]; groups: Group[] } {
+  let nextGroups = [...groups];
+  const nextEntries = entries.map((entry) => {
+    const target = entry.mapping.targetContentType;
+    if (!validGroupName(target)) {
+      return entry;
+    }
+    const index = nextGroups.findIndex((group) => sameGroup(group.name, target));
+    if (index < 0) {
+      nextGroups = [...nextGroups, { name: target, origin: 'user', ticked: true, sources: [], suggestionsDone: true }];
+      return entry;
+    }
+    const group = nextGroups[index];
+    if (!group.ticked) {
+      nextGroups[index] = { ...group, ticked: true, suggestionsDone: true };
+    }
+    return group.name === target
+      ? entry
+      : { ...entry, mapping: { ...entry.mapping, targetContentType: group.name, rev: entry.mapping.rev + 1 } };
+  });
+  return { entries: nextEntries, groups: nextGroups };
+}
+
 /** True when a user patch leaves source, target and rows 1 and later as they are (row 0 is derived). */
 function unchanged(
   mapping: WorkingMapping,
@@ -564,6 +810,8 @@ export interface AiApplyResult {
   applied: number;
   dropped: Operation[];
   deleted: { mapping: WorkingMapping; index: number }[];
+  /** Suggest mode: target names of adds for groups that are no longer ticked or not in the set. */
+  droppedGroups: string[];
 }
 
 /**

@@ -45,9 +45,11 @@ export class JsonPanelComponent {
     this.focused = true;
   }
 
+  /** Leaving the panel with valid JSON commits the names: groups are matched or created now. */
   onBlur(): void {
     this.focused = false;
     if (!this.problem()) {
+      this.store.commitNames();
       this.text.set(render(this.store.mappingFile()));
       this.rowZeroReverted.set(false);
     }
@@ -77,7 +79,7 @@ export class JsonPanelComponent {
   private rowZeroChanged(file: MappingFile): boolean {
     return file.mappings.some((mapping) => {
       const typed = mapping.properties[0];
-      const expected = this.store.withRowZero(mapping.targetContentType, [])[0];
+      const expected = this.store.withRowZero(mapping, [])[0];
       return !!expected && !!typed && rowText(typed) !== rowText(expected);
     });
   }

@@ -3,6 +3,8 @@ import { inject, Injectable } from '@angular/core';
 import { firstValueFrom, Observable, Subject } from 'rxjs';
 import {
   AddConnectionRequest,
+  AiGroupsRequest,
+  AiGroupsResponse,
   AiRequest,
   AiResponse,
   ApiErrorBody,
@@ -10,9 +12,11 @@ import {
   CheckResponse,
   ConfigResponse,
   ConnectionResponse,
+  GroupsResponse,
   LookupResponse,
   SampleResponse,
   SchemaResponse,
+  SuggestionsRequest,
   SuggestionsResponse,
 } from '../model/api';
 import { Source, WorkingState } from '../model/mapping';
@@ -69,9 +73,19 @@ export class ApiService {
     );
   }
 
-  suggestions(id: string): Promise<SuggestionsResponse> {
+  /** The groups the rules propose from the stored schema. */
+  groups(id: string): Promise<GroupsResponse> {
+    return this.call(() => this.http.post<GroupsResponse>(`/api/connections/${encodeURIComponent(id)}/groups`, {}));
+  }
+
+  aiGroups(body: AiGroupsRequest): Promise<AiGroupsResponse> {
+    return this.call(() => this.http.post<AiGroupsResponse>('/api/ai/groups', body));
+  }
+
+  /** Rule suggestions for the groups of one suggestion run. */
+  suggestions(id: string, body: SuggestionsRequest): Promise<SuggestionsResponse> {
     return this.call(() =>
-      this.http.post<SuggestionsResponse>(`/api/connections/${encodeURIComponent(id)}/suggestions`, {}),
+      this.http.post<SuggestionsResponse>(`/api/connections/${encodeURIComponent(id)}/suggestions`, body),
     );
   }
 

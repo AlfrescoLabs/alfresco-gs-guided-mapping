@@ -11,7 +11,7 @@
   <p class="gm-editable">{{ 'json.editable' | translate }}</p>
   @if (problem(); as p) {
     <p class="gm-problem" role="alert" data-testid="json-problem">
-      {{ (p.kind === 'syntax' ? 'json.syntaxError' : 'json.schemaError') | translate: p }}
+      {{ p.textKey ?? (p.kind === 'syntax' ? 'json.syntaxError' : 'json.schemaError') | translate: p }}
     </p>
   }
   @if (rowZeroReverted()) {

@@ -1,17 +1,11 @@
-import { TargetType } from './api';
 import { buildSource, defaultFormat, displayPath, lowerCamel, sourceValue, targetNameFor } from './sources';
 
 describe('sources', () => {
-  const contract: TargetType = {
-    name: 'Contract',
-    synonyms: [],
-    repositoryTypes: [],
-    properties: [{ name: 'createdDate', title: 'Created date', dataType: 'datetime' }],
-  };
-
-  it('prefills the target name from the target type', () => {
-    expect(targetNameFor({ qname: 'cm:created', title: 'Created Date' }, contract)).toBe('createdDate');
-    expect(targetNameFor({ qname: 'acme:contractType', title: 'Contract type' }, contract)).toBe('contractType');
+  it('names a new row like TargetPropertyNames.java', () => {
+    expect(targetNameFor({ qname: 'cm:created', title: 'Created Date' })).toBe('createdDate');
+    expect(targetNameFor({ qname: 'acme:contractType', title: 'Contract type' })).toBe('contractType');
+    expect(targetNameFor({ qname: 'acme:invoiceDate', title: 'acme:invoiceDate' })).toBe('invoiceDate');
+    expect(targetNameFor({ qname: 'acme:keiyaku', title: '\u5951\u7d04' })).toBe('keiyaku');
     expect(lowerCamel('Invoice date')).toBe('invoiceDate');
   });
 

@@ -43,11 +43,16 @@
 
     <mat-chip-set class="gm-chips" data-testid="ai-chips">
       @for (chip of chips(); track chip.textKey) {
-        <mat-chip [disabled]="assistant.busy()" (click)="useChip(chip)" data-testid="ai-chip">{{
+        <mat-chip [disabled]="assistant.busy() || !!chip.disabledKey" (click)="useChip(chip)" data-testid="ai-chip">{{
           chipText(chip)
         }}</mat-chip>
       }
     </mat-chip-set>
+    @for (chip of chips(); track chip.textKey) {
+      @if (chip.disabledKey) {
+        <p class="gm-chip-hint" data-testid="ai-chip-hint">{{ chip.disabledKey | translate }}</p>
+      }
+    }
 
     <form class="gm-input" (ngSubmit)="send()">
       <mat-form-field appearance="outline" subscriptSizing="dynamic">

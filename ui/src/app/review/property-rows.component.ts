@@ -8,7 +8,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslatePipe } from '@ngx-translate/core';
 import { ApiService } from '../api/api.service';
-import { PropertyItem, TargetType } from '../model/api';
+import { PropertyItem } from '../model/api';
 import { DataType, PropertyRow } from '../model/mapping';
 import { DATA_TYPES, defaultFormat, propertyTitle, targetNameFor } from '../model/sources';
 import { MappingStore } from '../state/mapping-store';
@@ -34,7 +34,6 @@ export class PropertyRowsComponent {
   private readonly api = inject(ApiService);
 
   readonly rows = input.required<PropertyRow[]>();
-  readonly target = input<TargetType | undefined>(undefined);
   readonly rowsChange = output<PropertyRow[]>();
 
   readonly dataTypes = DATA_TYPES;
@@ -137,7 +136,7 @@ export class PropertyRowsComponent {
     const row = this.rows()[index];
     this.update(index, {
       sourceProperty: item.qname,
-      targetProperty: row.targetProperty || targetNameFor(item, this.target()),
+      targetProperty: row.targetProperty || targetNameFor(item),
       dataType: item.dataType,
       format: defaultFormat(item.dataType),
     });

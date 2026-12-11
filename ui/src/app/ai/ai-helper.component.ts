@@ -35,15 +35,18 @@ export class AiHelperComponent {
   readonly message = signal('');
   readonly status = computed(() => this.store.config()?.ai ?? null);
   readonly available = computed(() => this.status()?.available === true);
-  readonly chips = computed(() => quickChips(this.store.entries(), this.store.config()?.targets ?? []));
+  readonly chips = computed(() => quickChips(this.store.entries(), this.store.groups()));
 
   chipText(chip: Chip): string {
     return this.translate.instant(chip.textKey, chip.params);
   }
 
   useChip(chip: Chip): void {
+    if (chip.disabledKey) {
+      return;
+    }
     if (chip.kind === 'suggest') {
-      void this.assistant.suggest();
+      void this.assistant.suggestMore();
     } else {
       const text = this.chipText(chip);
       void this.assistant.send(chip.textKey === 'ai.chip.explain' ? text + '.' : text);

@@ -1,6 +1,5 @@
-import { PropertyItem, RepositorySchema, TargetType } from './api';
+import { PropertyItem, RepositorySchema } from './api';
 import { DataType, Source } from './mapping';
-import { normaliseName } from './name-normaliser';
 
 /** The four values of the "From" select. */
 export type SourceKind = 'location' | 'type' | 'label' | 'property';
@@ -122,13 +121,16 @@ export function findProperty(qname: string, schema: RepositorySchema | null): Pr
   return schema?.properties.find((item) => item.qname === qname);
 }
 
-/** The target name of a new row: the target type's property with the same normalised name, else lower camel case. */
-export function targetNameFor(property: { qname: string; title: string }, target: TargetType | undefined): string {
-  const names = [normaliseName(property.title), normaliseName(property.qname)];
-  const match = target?.properties.find(
-    (item) => names.includes(normaliseName(item.name)) || names.includes(normaliseName(item.title)),
-  );
-  return match ? match.name : lowerCamel(property.title || localName(property.qname));
+/**
+ * The target name of a new row, as TargetPropertyNames.java: the title in lower camel case; without a
+ * title (the title equals the id), or when the title has no ASCII letter or digit, the local part of the id.
+ */
+export function targetNameFor(property: { qname: string; title: string }): string {
+  const local = localName(property.qname);
+  if (!property.title || property.title === property.qname) {
+    return local;
+  }
+  return lowerCamel(property.title) || local;
 }
 
 export function lowerCamel(text: string): string {

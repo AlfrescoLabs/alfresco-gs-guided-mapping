@@ -64,8 +64,15 @@
         </p>
       }
       <p class="gm-note">{{ 'connect.countsNote' | translate }}</p>
+      <gm-group-list />
       <div class="gm-actions">
-        <button mat-flat-button type="button" data-testid="review-suggested" (click)="review()">
+        <button
+          mat-flat-button
+          type="button"
+          data-testid="review-suggested"
+          [disabled]="!canReview()"
+          (click)="review()"
+        >
           {{ 'connect.reviewSuggested' | translate }}
         </button>
         <button

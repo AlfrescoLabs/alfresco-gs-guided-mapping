@@ -1,4 +1,5 @@
-import { LocalPersistence, StorageWarning } from './local-persistence';
+import { Entry, Group } from '../model/mapping';
+import { LocalPersistence, migrateSaved, SavedState, StorageWarning } from './local-persistence';
 
 class FakeStorage implements Storage {
   data = new Map<string, string>();
@@ -85,5 +86,89 @@ describe('LocalPersistence', () => {
   it('warns about another tab when it writes', () => {
     window.dispatchEvent(new StorageEvent('storage', { key: 'gm:v1:state:x' }));
     expect(warnings).toContain('storage.otherTab');
+  });
+});
+
+describe('migrateSaved (states saved by version 0.1.1)', () => {
+  const schema = {
+    locations: [],
+    types: [{ qname: 'acme:contract', title: 'Contract', parent: 'cm:content', mandatoryAspects: [], properties: [] }],
+    aspects: [],
+    properties: [],
+    tags: [],
+    categories: [],
+    caps: [],
+    approximateTotals: false,
+  };
+
+  function entry(target: string, rowZero: string): Entry {
+    return {
+      localKey: target,
+      outsideSchema: [],
+      mapping: {
+        id: 'm-1',
+        targetContentType: target,
+        source: { signal: 'label', type: 'tag', tag: 'signed' },
+        properties: [{ sourceProperty: rowZero, targetProperty: 'contentType', dataType: 'string', generated: true }],
+        acceptedFlags: [],
+        status: 'accepted',
+        reasonKey: 'reason.manual',
+        rev: 1,
+      },
+    };
+  }
+
+  function saved(entries: Entry[]): SavedState {
+    return { entries, schema, previousSchemaSources: [], baselineSampleId: null, lastUsed: 0 };
+  }
+
+  it('gives one ticked, done user group per target, with the repository type of the old row 0', () => {
+    const result = migrateSaved(
+      saved([
+        entry('Contract', 'acme:contract'),
+        entry('contracts', 'acme:contract'),
+        entry('HR document', 'HR document'),
+      ]),
+    );
+    expect(result.changed).toBe(false);
+    expect(result.groups).toEqual([
+      {
+        name: 'Contract',
+        origin: 'user',
+        ticked: true,
+        sources: [],
+        suggestionsDone: true,
+        repositoryType: 'acme:contract',
+      },
+      { name: 'HR document', origin: 'user', ticked: true, sources: [], suggestionsDone: true },
+    ]);
+    expect(result.entries.map((item) => item.mapping.targetContentType)).toEqual([
+      'Contract',
+      'contracts',
+      'HR document',
+    ]);
+  });
+
+  it('trims and cuts names, and names that are still not valid become "Unnamed <n>"', () => {
+    const result = migrateSaved(saved([entry(' Memo ', 'x'), entry('a'.repeat(120), 'x'), entry('!!!', 'x')]));
+    expect(result.changed).toBe(true);
+    expect(result.entries.map((item) => item.mapping.targetContentType)).toEqual([
+      'Memo',
+      'a'.repeat(100),
+      'Unnamed 1',
+    ]);
+  });
+
+  it('keeps the groups of a state that has them', () => {
+    const groups: Group[] = [{ name: 'Contract', origin: 'rules', ticked: false, sources: [], suggestionsDone: false }];
+    expect(migrateSaved({ ...saved([]), groups }).groups).toBe(groups);
+  });
+
+  it('saved ticks come back after a reload', () => {
+    const persistence = new LocalPersistence();
+    persistence.use(new FakeStorage());
+    const groups: Group[] = [{ name: 'Contract', origin: 'rules', ticked: true, sources: [], suggestionsDone: true }];
+    persistence.save('id', { ...saved([]), groups });
+    expect(persistence.load('id')?.groups?.[0].ticked).toBe(true);
   });
 });
