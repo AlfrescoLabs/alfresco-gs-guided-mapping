@@ -8,6 +8,7 @@ target/
 certs/*.pem
 .angular/
 ui/src/assets/schema/
+ui/coverage/
 
 # End-to-end tests
 e2e/test-results/
