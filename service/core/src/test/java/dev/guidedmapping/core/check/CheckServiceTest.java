@@ -74,7 +74,7 @@ class CheckServiceTest {
     }
 
     @Test
-    void theVideoCaseGivesThreeOtherTypeFlagsAndNoItems() {
+    void invoiceToContractGivesThreeOtherTypeFlagsAndNoItems() {
         CheckResult result = check(
                 CheckService.Mode.EXPORT,
                 state(

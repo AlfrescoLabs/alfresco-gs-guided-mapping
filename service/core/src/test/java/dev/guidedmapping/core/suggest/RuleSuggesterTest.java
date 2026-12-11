@@ -28,7 +28,7 @@ class RuleSuggesterTest {
     }
 
     @Test
-    void theThreeSuggestionsOfTheVideo() {
+    void threeSuggestionsForTheSeedSchema() {
         assertThat(suggestions)
                 .extracting(WorkingMapping::targetContentType)
                 .containsExactly("Contract", "Invoice", "HR document");
@@ -50,7 +50,7 @@ class RuleSuggesterTest {
     }
 
     @Test
-    void propertyRowsAsInTheVideo() {
+    void propertyRowsOfTheContractSuggestion() {
         List<PropertyRow> contract = suggestions.get(0).toMapping().userRows();
         assertThat(contract)
                 .extracting(PropertyRow::targetProperty)

@@ -20,7 +20,7 @@ export function card(page: Page, title: string) {
   return page.getByTestId('mapping-card').filter({ has: page.locator('h3', { hasText: new RegExp(`^${title}$`) }) });
 }
 
-/** Adds the seeded repository and reads its schema (step 1 of the video). */
+/** Adds the seeded repository and reads its schema (the Connect step). */
 export async function connectAndRead(page: Page): Promise<void> {
   await page.goto('/connect');
   await page.getByTestId('repository').click();

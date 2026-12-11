@@ -6,7 +6,7 @@ import { card, choose, connectAndRead, shot } from './steps';
 
 test.skip(!!process.env.E2E_AI, 'runs without AI');
 
-test('the flow of the video', async ({ page }) => {
+test('the main flow from connect to export', async ({ page }) => {
   // Step 1: add the repository and read the schema.
   await connectAndRead(page);
   await expect(page.getByTestId('tile-locations')).toContainText('5');

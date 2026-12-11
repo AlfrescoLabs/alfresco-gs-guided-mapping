@@ -45,7 +45,7 @@ function entry(target: string, rows: [string, string][]): Entry {
 }
 
 describe('quickChips', () => {
-  it('gives the chips of the video', () => {
+  it('gives the default chips', () => {
     const chips = quickChips(
       [
         entry('Contract', [
