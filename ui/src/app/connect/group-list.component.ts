@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, ElementRef, inject, signal, viewChild, viewChildren } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
@@ -8,7 +8,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslatePipe } from '@ngx-translate/core';
-import { findGroup, groupKey, listOrder } from '../model/group-names';
+import { cleanGroupName, findGroup, groupKey, listOrder } from '../model/group-names';
 import { Group } from '../model/mapping';
 import { GroupFlow } from '../state/group-flow';
 import { GroupResult, MappingStore } from '../state/mapping-store';
@@ -47,6 +47,30 @@ export class GroupListComponent {
   readonly untickBlocked = signal<string | null>(null);
   /** Keys of hidden groups that a typed name brought back into the list. */
   private readonly revealed = signal<Set<string>>(new Set());
+  /** The key of the group whose Rename button gets the focus back after Enter or Escape. */
+  private readonly focusRenameButton = signal<string | null>(null);
+  private readonly renameInput = viewChild<ElementRef<HTMLInputElement>>('renameInput');
+  private readonly renameButtons = viewChildren('renameButton', { read: ElementRef<HTMLButtonElement> });
+
+  constructor() {
+    // The rename field takes the focus when it opens, with its text selected.
+    effect(() => {
+      const input = this.renameInput()?.nativeElement;
+      if (input) {
+        input.focus();
+        input.select();
+      }
+    });
+    // After Enter or Escape in the rename field, the focus goes back to the group's Rename button.
+    effect(() => {
+      const key = this.focusRenameButton();
+      const button = key && this.renameButtons().find((item) => item.nativeElement.dataset['key'] === key);
+      if (button) {
+        button.nativeElement.focus();
+        this.focusRenameButton.set(null);
+      }
+    });
+  }
 
   /** The groups in list order; rule groups only while the list has fewer than 30 groups. */
   readonly shown = computed(() => {
@@ -127,7 +151,8 @@ export class GroupListComponent {
     this.renameError.set(null);
   }
 
-  finishRename(group: Group): void {
+  /** Enter (byKey) or blur in the rename field. Only Enter moves the focus back to the Rename button. */
+  finishRename(group: Group, byKey = false): void {
     if (this.renaming() !== groupKey(group.name)) {
       return;
     }
@@ -136,11 +161,18 @@ export class GroupListComponent {
       this.renameError.set(this.errorKey(result));
       return;
     }
+    if (byKey) {
+      this.focusRenameButton.set(groupKey(cleanGroupName(this.renameText())));
+    }
     this.renaming.set(null);
     this.renameError.set(null);
   }
 
-  cancelRename(): void {
+  /** Escape in the rename field: the old name stays, and the focus goes back to the Rename button. */
+  cancelRename(group?: Group): void {
+    if (group) {
+      this.focusRenameButton.set(groupKey(group.name));
+    }
     this.renaming.set(null);
     this.renameError.set(null);
   }

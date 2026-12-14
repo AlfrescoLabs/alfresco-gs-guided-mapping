@@ -89,6 +89,47 @@ describe('GroupListComponent', () => {
     expect(component.renameError()).toBe('groups.nameTaken');
   });
 
+  it('the rename field takes the focus; Enter and Escape give it back to the Rename button', () => {
+    const fixture = render([rule('Contract'), rule('Invoice')]);
+    const element: HTMLElement = fixture.nativeElement;
+    const button = (name: string) =>
+      element.querySelector<HTMLButtonElement>(`[data-testid="group-rename"][aria-label="Rename ${name}"]`);
+    const field = () => element.querySelector<HTMLInputElement>('[data-testid="group-rename-input"]')!;
+
+    button('Contract')!.click();
+    fixture.detectChanges();
+    expect(document.activeElement).toBe(field());
+    expect([field().selectionStart, field().selectionEnd]).toEqual([0, 'Contract'.length]);
+    field().value = 'Contract file';
+    field().dispatchEvent(new Event('input'));
+    field().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    fixture.detectChanges();
+    expect(store.groups().map((group) => group.name)).toContain('Contract file');
+    expect(document.activeElement).toBe(button('Contract file'));
+
+    button('Invoice')!.click();
+    fixture.detectChanges();
+    field().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+    expect(element.querySelector('[data-testid="group-rename-input"]')).toBeNull();
+    expect(document.activeElement).toBe(button('Invoice'));
+  });
+
+  it('a blur in the rename field keeps the new name and does not move the focus', () => {
+    const fixture = render([rule('Contract')]);
+    const element: HTMLElement = fixture.nativeElement;
+    element.querySelector<HTMLButtonElement>('[data-testid="group-rename"]')!.click();
+    fixture.detectChanges();
+    const field = element.querySelector<HTMLInputElement>('[data-testid="group-rename-input"]')!;
+    field.value = 'Contracts';
+    field.dispatchEvent(new Event('input'));
+    const typeName = element.querySelector<HTMLInputElement>('[data-testid="group-type-name"]')!;
+    typeName.focus();
+    fixture.detectChanges();
+    expect(store.groups().map((group) => group.name)).toEqual(['Contracts']);
+    expect(document.activeElement).toBe(typeName);
+  });
+
   it('a group with mappings cannot be unticked and shows the hint', () => {
     store.loadIdentity('id', [], SEED_SCHEMA, [], null, [rule('Contract', true)]);
     store.addMapping({ targetContentType: 'Contract', source: mapping('Contract').source, properties: [] });

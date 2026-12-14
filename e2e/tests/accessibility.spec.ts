@@ -20,7 +20,7 @@ test('each step has no serious or critical accessibility violations', async ({ p
 
   // The rename field is part of the group list too.
   await page.getByTestId('group-list').getByRole('button', { name: 'Rename Staff', exact: true }).click();
-  await expect(page.getByTestId('group-rename-input')).toBeVisible();
+  await expect(page.getByTestId('group-rename-input')).toBeFocused();
   expect(await violations(page)).toEqual([]);
   await page.getByTestId('group-rename-input').press('Escape');
 

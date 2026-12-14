@@ -30,12 +30,13 @@
           <mat-form-field appearance="outline" subscriptSizing="dynamic" class="gm-rename">
             <mat-label>{{ 'groups.rename' | translate }}</mat-label>
             <input
+              #renameInput
               matInput
               data-testid="group-rename-input"
               [value]="renameText()"
               (input)="renameText.set($any($event.target).value)"
-              (keydown.enter)="finishRename(group)"
-              (keydown.escape)="cancelRename()"
+              (keydown.enter)="finishRename(group, true)"
+              (keydown.escape)="cancelRename(group)"
               (blur)="finishRename(group)"
             />
             @if (renameError(); as error) {
@@ -64,9 +65,11 @@
           </mat-select>
         </mat-form-field>
         <button
+          #renameButton
           mat-icon-button
           type="button"
           data-testid="group-rename"
+          [attr.data-key]="key(group)"
           [attr.aria-label]="('groups.rename' | translate) + ' ' + group.name"
           (click)="startRename(group)"
         >
