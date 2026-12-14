@@ -30,7 +30,7 @@ Make a new folder. Save this file in it as `compose.yaml`. You can also download
 ```yaml
 services:
   app:
-    image: ghcr.io/alfrescolabs/alfresco-gs-guided-mapping:0.1.1
+    image: ghcr.io/alfrescolabs/alfresco-gs-guided-mapping:0.2.0
     ports:
       - "127.0.0.1:8090:8080"
     extra_hosts:
