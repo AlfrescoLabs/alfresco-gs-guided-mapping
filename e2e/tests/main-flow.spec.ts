@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import Ajv2020 from 'ajv/dist/2020';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { card, choose, connectAndRead, shot } from './steps';
+import { card, choose, connectAndRead, renameGroup, shot, tickGroups } from './steps';
 
 test.skip(!!process.env.E2E_AI, 'runs without AI');
 
@@ -14,12 +14,16 @@ test('the main flow from connect to export', async ({ page }) => {
   await expect(page.getByTestId('tile-properties')).toContainText('15');
   const labels = Number((await page.getByTestId('tile-labels').locator('.gm-tile-count').innerText()).replace('+', ''));
   expect(labels).toBeGreaterThanOrEqual(4);
+  // Choose what to map: rename HR, then tick three groups. User groups come first in the list.
+  await expect(page.getByTestId('review-suggested')).toBeDisabled();
+  await renameGroup(page, 'HR', 'HR document');
+  await tickGroups(page, ['Contract', 'Invoice', 'HR document']);
   await shot(page, '1-connect');
 
-  // Step 2: three suggestions; accept all; edit Invoice into "Author = Lilian" for Contract.
+  // Step 2: one suggestion per ticked group; accept all; edit Invoice into "Author = Lilian" for Contract.
   await page.getByTestId('review-suggested').click();
   await expect(page.getByTestId('mapping-card')).toHaveCount(3);
-  await expect(page.locator('gm-mapping-card h3')).toHaveText(['Contract', 'Invoice', 'HR document']);
+  await expect(page.locator('gm-mapping-card h3')).toHaveText(['HR document', 'Contract', 'Invoice']);
   await shot(page, '2-review');
   await page.getByTestId('accept-all').click();
   await expect(page.getByTestId('badge')).toHaveCount(0);
@@ -29,7 +33,8 @@ test('the main flow from connect to export', async ({ page }) => {
   await choose(page, invoice.getByTestId('from'), 'Property equals');
   await choose(page, invoice.getByTestId('source-property-select'), 'Author');
   await invoice.getByTestId('source-property-value').fill('Lilian');
-  await choose(page, invoice.getByTestId('target'), 'Contract');
+  await invoice.getByTestId('target').fill('Contract');
+  await page.getByRole('option', { name: 'Contract', exact: true }).click();
   await shot(page, '2-review-edit');
   await page.getByTestId('done').click();
   await expect(page.getByText('Edited by you')).toBeVisible();
@@ -52,8 +57,11 @@ test('the main flow from connect to export', async ({ page }) => {
     await expect(lilian.getByTestId('export-flag')).toHaveCount(3 - i);
   }
 
-  // Back to step 2, delete that mapping, then download a clean file.
+  // Back to step 2: the Invoice group has no card any more, and none comes back. Delete the edited mapping,
+  // then download a clean file.
   await page.getByTestId('back').click();
+  await expect(page.getByTestId('mapping-card')).toHaveCount(3);
+  await expect(card(page, 'Invoice')).toHaveCount(0);
   await page.getByTestId('mapping-card').filter({ hasText: 'Author = Lilian' }).getByTestId('delete').click();
   await expect(page.getByTestId('mapping-card')).toHaveCount(2);
   await page.getByTestId('to-export').click();

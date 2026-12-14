@@ -25,7 +25,7 @@ public class AlfrescoConnector implements Connector {
 
     /** The category roots of a new Alfresco repository. */
     static final List<String> DEFAULT_CATEGORY_ROOTS =
-            List.of("Regions", "Languages", "Software Document Classification");
+            List.of("Regions", "Languages", "Software Document Classification", "Tags");
 
     @Override
     public String id() {

@@ -37,3 +37,29 @@ export async function connectAndRead(page: Page): Promise<void> {
   await page.getByTestId('read').click();
   await expect(page.getByTestId('tile-types')).toContainText('2');
 }
+
+/** The row of a group in the "Choose what to map" list. */
+export function group(page: Page, name: string) {
+  return page.getByTestId('group').filter({ has: page.getByRole('checkbox', { name, exact: true }) });
+}
+
+/** Ticks the groups in the given order. */
+export async function tickGroups(page: Page, names: string[]): Promise<void> {
+  for (const name of names) {
+    const box = page.getByTestId('group-list').getByRole('checkbox', { name, exact: true });
+    await box.check();
+    await expect(box).toBeChecked();
+  }
+}
+
+/** Renames a group with its Rename button and Enter. */
+export async function renameGroup(page: Page, from: string, to: string): Promise<void> {
+  await page
+    .getByTestId('group-list')
+    .getByRole('button', { name: `Rename ${from}`, exact: true })
+    .click();
+  const input = page.getByTestId('group-rename-input');
+  await input.fill(to);
+  await input.press('Enter');
+  await expect(page.getByTestId('group-list').getByRole('checkbox', { name: to, exact: true })).toBeVisible();
+}

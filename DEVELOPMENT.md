@@ -59,10 +59,10 @@ The jar built by Maven serves only the API. Only the Docker build puts the UI in
    service/mvnw -f service/pom.xml -B install -DskipTests
    ```
 
-2. Start the service on port 8091. Outside Docker, the two config files must point to the checkout:
+2. Start the service on port 8091. Outside Docker, the naming table file must point to the checkout:
 
    ```sh
-   SERVER_PORT=8091 TARGETS_FILE=file:$PWD/config/targets.yml NAMING_TABLE_FILE=file:$PWD/config/naming-table.yml \
+   SERVER_PORT=8091 NAMING_TABLE_FILE=file:$PWD/config/naming-table.yml \
      service/mvnw -f service/pom.xml -pl app spring-boot:run
    ```
 

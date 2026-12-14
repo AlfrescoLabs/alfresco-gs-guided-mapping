@@ -16,6 +16,6 @@ class AlfrescoConnectorTest {
     @Test
     void defaultCategoryRootsAreTheRootsOfANewRepository() {
         assertThat(connector.defaultCategoryRoots())
-                .containsExactly("Regions", "Languages", "Software Document Classification");
+                .containsExactly("Regions", "Languages", "Software Document Classification", "Tags");
     }
 }

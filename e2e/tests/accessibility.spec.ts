@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, Page, test } from '@playwright/test';
-import { card, connectAndRead } from './steps';
+import { card, connectAndRead, tickGroups } from './steps';
 
 test.skip(!!process.env.E2E_AI, 'runs without AI');
 
@@ -14,7 +14,15 @@ async function violations(page: Page): Promise<string[]> {
 
 test('each step has no serious or critical accessibility violations', async ({ page }) => {
   await connectAndRead(page);
+  await expect(page.getByTestId('group-list')).toBeVisible();
+  await tickGroups(page, ['Contract', 'Invoice', 'HR']);
   expect(await violations(page)).toEqual([]);
+
+  // The rename field is part of the group list too.
+  await page.getByTestId('group-list').getByRole('button', { name: 'Rename Staff', exact: true }).click();
+  await expect(page.getByTestId('group-rename-input')).toBeVisible();
+  expect(await violations(page)).toEqual([]);
+  await page.getByTestId('group-rename-input').press('Escape');
 
   await page.getByTestId('review-suggested').click();
   await expect(page.getByTestId('mapping-card')).toHaveCount(3);

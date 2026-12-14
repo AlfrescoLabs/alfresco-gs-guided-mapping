@@ -124,7 +124,6 @@ The `.env` file is optional.
 | `ALLOWED_HOSTS` | `localhost,127.0.0.1` | Host names the UI accepts in the browser address (the Host header) |
 | `ALLOWED_REPOSITORY_HOSTS` | empty (any host) | Repository host names the tool may call. Exact names, or `*.example.com` for subdomains (it does not match `example.com` itself) |
 | `SESSION_TIMEOUT` | `8h` | Idle time before the server session ends |
-| `TARGETS_FILE` | `file:/config/targets.yml` | Target content types |
 | `NAMING_TABLE_FILE` | `file:/config/naming-table.yml` | Table "How this repository names things" on the connect page |
 | `SERVER_PORT` | `8080` | Port inside the container |
 
@@ -189,7 +188,7 @@ The check step uses one random sample of documents for all mappings (the shared 
 | `AI_INPUT_TOKENS` | `8000` | Prompt budget |
 | `AI_OUTPUT_TOKENS` | `4000` | Answer budget, including reasoning |
 | `AI_TIMEOUT` | `180s` | Timeout of one AI call |
-| `AI_REDACT_NAMES` | `false` | Replace folder names below level 2, tag names and category paths with placeholders before they go to the AI. Type names, property names and mapping values are still sent |
+| `AI_REDACT_NAMES` | `false` | Replace folder names below level 2, tag names and category paths with placeholders before they go to the AI. The names of proposed groups are redacted too: a name that comes from one of these sources is sent as its placeholder, and these names inside a longer group name are replaced word by word. The UI always shows the real names. Type names, property names, group names you type and mapping values are still sent |
 | `AI_PROVIDER_LABEL` | `Docker Model Runner` | Provider name shown in the UI |
 
 `AI_INPUT_TOKENS` plus `AI_OUTPUT_TOKENS` must not be larger than `AI_CONTEXT_TOKENS`. If they are, the AI is turned off at startup, and the log shows a warning.
@@ -202,16 +201,18 @@ To use another AI server with an OpenAI-compatible API, start from the file with
 
 The container ignores `JAVA_OPTS`. To pass JVM options, set `JAVA_TOOL_OPTIONS`, for example `JAVA_TOOL_OPTIONS=-Xmx1g`.
 
-### Your own target content types
+### Your own naming table
 
-The image contains default files for the target content types (`targets.yml`) and the naming table (`naming-table.yml`). Copy the defaults from [config/](config/) as a start. Put both files in a folder `config` next to `compose.yaml`, and add these lines under `app:`:
+You choose the target content types in the UI: on the connect page, tick the proposed groups or type your own names. No file is needed for them.
+
+The image contains a default file for the table "How this repository names things" (`naming-table.yml`). Copy the default from [config/](config/) as a start. Put the file in a folder `config` next to `compose.yaml`, and add these lines under `app:`:
 
 ```yaml
     volumes:
       - ./config:/config:ro
 ```
 
-The folder replaces both files, so it must contain both. If a file is missing or not valid, the tool does not start; `docker compose logs app` shows the reason.
+The folder replaces the default file, so it must contain `naming-table.yml`. If the file is missing or not valid, the tool does not start; `docker compose logs app` shows the reason.
 
 ### Certificates from a private authority
 
