@@ -21,15 +21,11 @@ You do not need the source code. You need Docker and one file.
 
 * Docker Desktop for macOS, Windows or Linux. Download it from https://www.docker.com/products/docker-desktop/, install it and start it. On a Linux server, Docker Engine with the Compose plugin also works: https://docs.docker.com/engine/install/.
 * Docker Compose 2.38 or later. Docker Desktop includes Compose. Check the version with `docker compose version`.
-* For the AI only: Docker Model Runner, and a computer with at least 16 GB of RAM. In Docker Desktop, go to Settings, then AI, and select "Enable Docker Model Runner". On Linux, install the plugin: https://docs.docker.com/ai/model-runner/.
+* Docker Model Runner, and a computer with at least 16 GB of RAM. In Docker Desktop, go to Settings, then AI, and select "Enable Docker Model Runner". On Linux, install the plugin: https://docs.docker.com/ai/model-runner/. You do not need it if you use [another AI server](#another-ai-server) or [rules only](#rules-only-without-docker-model-runner).
 
 ### Start
 
-Make a new folder. Save one of these two files in it as `compose.yaml`.
-
-You can also download the files from the latest release: [compose.yaml](https://github.com/AlfrescoLabs/alfresco-gs-guided-mapping/releases/latest/download/compose.yaml) (with AI) or [compose.no-ai.yaml](https://github.com/AlfrescoLabs/alfresco-gs-guided-mapping/releases/latest/download/compose.no-ai.yaml) (without AI; start it with `docker compose -f compose.no-ai.yaml up -d`).
-
-With AI:
+Make a new folder. Save this file in it as `compose.yaml`. You can also download it from the latest release: [compose.yaml](https://github.com/AlfrescoLabs/alfresco-gs-guided-mapping/releases/latest/download/compose.yaml).
 
 ```yaml
 services:
@@ -55,30 +51,15 @@ models:
     context_size: 16384
 ```
 
-Without AI:
-
-```yaml
-services:
-  app:
-    image: ghcr.io/alfrescolabs/alfresco-gs-guided-mapping:0.1.1
-    ports:
-      - "127.0.0.1:8090:8080"
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
-    env_file:
-      - path: .env
-        required: false
-```
-
 Open a terminal in the folder (Terminal on macOS, PowerShell on Windows) and run:
 
 ```sh
 docker compose up -d
 ```
 
-The first start downloads the tool. With AI, it also downloads the AI model, which is several GB. Then open http://127.0.0.1:8090 in your browser.
+The first start downloads the tool and the AI model, which is several GB. Then open http://127.0.0.1:8090 in your browser.
 
-A step-by-step guide for users, with download links for both files, is in [deploy/README.md](deploy/README.md).
+A step-by-step guide for users, with the download link, is in [deploy/README.md](deploy/README.md).
 
 ### Connect to Alfresco
 
@@ -182,9 +163,9 @@ The check step uses one random sample of documents for all mappings (the shared 
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `AI_BASE_URL`, `AI_MODEL` | set by Compose | AI server and model. Empty means no AI |
+| `AI_BASE_URL`, `AI_MODEL` | set by Compose, or by `compose.override.yaml` | AI server and model. Empty: the tool uses rules only |
 | `AI_API_KEY` | empty | Key for AI servers that need one |
-| `AI_CONTEXT_TOKENS` | `16384` | Model context size. Must equal `context_size` in `compose.yaml`. Change both in the file, not in `.env` |
+| `AI_CONTEXT_TOKENS` | `16384` | Model context size. With Docker Model Runner, it must equal `context_size` in `compose.yaml`; change both in the file, not in `.env`. With another AI server, set it in `compose.override.yaml` to the context size of that server |
 | `AI_INPUT_TOKENS` | `8000` | Prompt budget |
 | `AI_OUTPUT_TOKENS` | `4000` | Answer budget, including reasoning |
 | `AI_TIMEOUT` | `180s` | Timeout of one AI call |
@@ -195,7 +176,36 @@ The check step uses one random sample of documents for all mappings (the shared 
 
 The default model `ai/gpt-oss` gave AI suggestions for the test data in about 20 seconds on an Apple Silicon computer.
 
-To use another AI server with an OpenAI-compatible API, start from the file without AI and set `AI_BASE_URL` (for example `https://ai.example.com/v1`), `AI_MODEL` and, if needed, `AI_API_KEY` in `.env`.
+When the AI is not configured, not reachable, or fails, the tool uses rules only for the groups and the suggestions. The connect page then says that the AI is not available.
+
+#### Another AI server
+
+To use another AI server with an OpenAI-compatible API, save this file as `compose.override.yaml` next to `compose.yaml`. Docker Compose reads it on its own with `docker compose up -d`. Change the values to the ones of your server. If the server needs a key, put `AI_API_KEY` in `.env`.
+
+```yaml
+# Another OpenAI-compatible AI server
+services:
+  app:
+    models: !reset {}
+    environment:
+      AI_BASE_URL: https://ai.example.com/v1
+      AI_MODEL: my-model
+      AI_CONTEXT_TOKENS: 32768
+      AI_PROVIDER_LABEL: My AI server
+models: !reset {}
+```
+
+#### Rules only, without Docker Model Runner
+
+As a fallback, the tool can run without any AI. Save this file as `compose.override.yaml` next to `compose.yaml`. Without it, `docker compose up` stops with an error when Docker Model Runner is missing.
+
+```yaml
+# Rules only, without Docker Model Runner
+services:
+  app:
+    models: !reset {}
+models: !reset {}
+```
 
 ### Java options
 
