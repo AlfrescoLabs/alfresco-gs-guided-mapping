@@ -1,0 +1,18 @@
+{
+  "request": {
+    "method": "POST",
+    "urlPath": "/v1/chat/completions",
+    "bodyPatterns": [
+      {
+        "contains": "TASK: GROUPS"
+      }
+    ]
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": "{\"id\": \"stub-1\", \"object\": \"chat.completion\", \"created\": 0, \"model\": \"stub\", \"choices\": [{\"index\": 0, \"finish_reason\": \"stop\", \"message\": {\"role\": \"assistant\", \"content\": \"{\\\"groups\\\": [{\\\"name\\\": \\\"Contract EMEA\\\", \\\"sources\\\": [{\\\"signal\\\": \\\"location\\\", \\\"type\\\": \\\"folder\\\", \\\"path\\\": \\\"/Sites/legal/documentLibrary/Contracts\\\", \\\"includeSubfolders\\\": true}], \\\"reason\\\": \\\"Stub group for the tests.\\\"}]}\"}}], \"usage\": {\"prompt_tokens\": 1, \"completion_tokens\": 1, \"total_tokens\": 2}}"
+  }
+}

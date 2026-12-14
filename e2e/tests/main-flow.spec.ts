@@ -2,9 +2,9 @@ import { expect, test } from '@playwright/test';
 import Ajv2020 from 'ajv/dist/2020';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { card, choose, connectAndRead, renameGroup, shot, tickGroups } from './steps';
+import { card, choose, connectAndRead, group, renameGroup, shot, tickGroups } from './steps';
 
-test.skip(!!process.env.E2E_AI, 'runs without AI');
+test.skip(!!process.env.E2E_AI, 'runs with the stub AI');
 
 test('the main flow from connect to export', async ({ page }) => {
   // Step 1: add the repository and read the schema.
@@ -14,7 +14,10 @@ test('the main flow from connect to export', async ({ page }) => {
   await expect(page.getByTestId('tile-properties')).toContainText('15');
   const labels = Number((await page.getByTestId('tile-labels').locator('.gm-tile-count').innerText()).replace('+', ''));
   expect(labels).toBeGreaterThanOrEqual(4);
-  // Choose what to map: rename HR, then tick three groups. User groups come first in the list.
+  // Choose what to map: the stub AI proposes one group. Rename HR, then tick three groups.
+  // User groups come first in the list, then AI groups, then rule groups.
+  await expect(group(page, 'Contract EMEA').getByTestId('group-ai-badge')).toHaveText('Proposed by AI');
+  await expect(page.getByTestId('groups-ai-unavailable')).toHaveCount(0);
   await expect(page.getByTestId('review-suggested')).toBeDisabled();
   await renameGroup(page, 'HR', 'HR document');
   await tickGroups(page, ['Contract', 'Invoice', 'HR document']);

@@ -20,7 +20,7 @@ jobs:
       - name: Check the version in the user compose files
         run: |
           version="${GITHUB_REF_NAME#v}"
-          for file in deploy/compose.yaml deploy/compose.no-ai.yaml README.md; do
+          for file in deploy/compose.yaml README.md; do
             grep -q "image: ${IMAGE}:${version}$" "$file" \
               || { echo "::error file=$file::image tag must be ${version}"; exit 1; }
           done
@@ -60,4 +60,4 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" --draft --verify-tag --generate-notes \
             --title "$GITHUB_REF_NAME" \
-            deploy/compose.yaml deploy/compose.no-ai.yaml deploy/README.md
+            deploy/compose.yaml deploy/README.md

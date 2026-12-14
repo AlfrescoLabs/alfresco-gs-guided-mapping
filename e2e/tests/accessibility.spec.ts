@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, Page, test } from '@playwright/test';
 import { card, connectAndRead, tickGroups } from './steps';
 
-test.skip(!!process.env.E2E_AI, 'runs without AI');
+test.skip(!!process.env.E2E_AI, 'runs with the stub AI');
 
 /** Serious and critical axe findings of the page, as short lines for the assertion message. */
 async function violations(page: Page): Promise<string[]> {

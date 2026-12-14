@@ -1,0 +1,20 @@
+# End-to-end test overlay: layered on ../compose.yaml and compose.e2e.yaml. It replaces Docker Model
+# Runner with a stub AI server (WireMock) that returns fixed answers, so the tests need no model.
+services:
+  app:
+    models: !reset {}
+    depends_on: [stub-ai]
+    environment:
+      AI_BASE_URL: http://stub-ai:8080/v1
+      AI_MODEL: stub
+      AI_PROVIDER_LABEL: Stub AI
+
+  stub-ai:
+    image: wiremock/wiremock:3.13.2
+    networks: { gm-e2e: { aliases: [stub-ai] } }
+    ports:
+      - "127.0.0.1:8093:8080"
+    volumes:
+      - ./e2e/stub-ai:/home/wiremock:ro
+
+models: !reset {}

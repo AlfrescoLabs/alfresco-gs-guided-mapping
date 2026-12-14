@@ -1,7 +1,7 @@
 import { expect, Locator, Page, test } from '@playwright/test';
 import { connectAndRead } from './steps';
 
-test.skip(!!process.env.E2E_AI, 'runs without AI');
+test.skip(!!process.env.E2E_AI, 'runs with the stub AI');
 
 /** Presses Tab until the locator has the focus. */
 async function tabTo(page: Page, target: Locator, max = 300): Promise<void> {
@@ -43,7 +43,8 @@ test('ticking groups, the stepper and a card edit work with the keyboard only', 
   await tabTo(page, invoice.getByTestId('target'));
   await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.type('HR');
-  await expect(page.getByRole('listbox', { name: /Content type/ })).toBeVisible();
+  // Wait for the filtered list; an arrow key before that picks an option of the old list.
+  await expect(page.getByRole('listbox', { name: /Content type/ }).getByRole('option')).toHaveText(['HR']);
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
   await expect(invoice.getByTestId('target')).toHaveValue('HR');

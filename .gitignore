@@ -6,6 +6,8 @@ node_modules/
 dist/
 target/
 certs/*.pem
+# A local Compose override (another AI server, or rules only)
+compose.override.yaml
 .angular/
 ui/src/assets/schema/
 ui/coverage/

@@ -1,0 +1,21 @@
+{
+  "request": {
+    "method": "POST",
+    "urlPath": "/v1/chat/completions",
+    "bodyPatterns": [
+      {
+        "contains": "TASK: CHAT"
+      },
+      {
+        "contains": "Split contracts by country"
+      }
+    ]
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": "{\"id\": \"stub-1\", \"object\": \"chat.completion\", \"created\": 0, \"model\": \"stub\", \"choices\": [{\"index\": 0, \"finish_reason\": \"stop\", \"message\": {\"role\": \"assistant\", \"content\": \"{\\\"reply\\\": \\\"I added a mapping for the contracts from Spain.\\\", \\\"operations\\\": [{\\\"op\\\": \\\"add\\\", \\\"mapping\\\": {\\\"id\\\": \\\"new-1\\\", \\\"targetContentType\\\": \\\"Contract\\\", \\\"source\\\": {\\\"signal\\\": \\\"property\\\", \\\"type\\\": \\\"property\\\", \\\"property\\\": \\\"acme:country\\\", \\\"value\\\": \\\"ES\\\"}, \\\"properties\\\": []}}]}\"}}], \"usage\": {\"prompt_tokens\": 1, \"completion_tokens\": 1, \"total_tokens\": 2}}"
+  }
+}
